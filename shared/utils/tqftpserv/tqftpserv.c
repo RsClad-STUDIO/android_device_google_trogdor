@@ -296,7 +296,7 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 					return;
 				timeoutms = parsed;
 			} else if (!strcmp(opt, "tsize")) {
-				if (parse_uint_option(value, &parsed, 0, SIZE_MAX) < 0)
+				if (parse_uint_option(value, &parsed, 0, SSIZE_MAX) < 0)
 					return;
 				tsize = parsed;
 			} else if (!strcmp(opt, "rsize")) {
@@ -310,7 +310,8 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 			} else {
 				printf("[TQFTP] Ignoring unknown option '%s'\\n", opt);
 			}
-		}	}
+		}
+	}
 
 	sock = qrtr_open(0);
 	if (sock < 0) {
@@ -321,8 +322,8 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 
 	ret = connect(sock, (struct sockaddr *)sq, sizeof(*sq));
 	if (ret < 0) {
-		/* XXX: error */
 		printf("[TQFTP] unable to connect new qrtr socket to remote\n");
+		close(sock);
 		return;
 	}
 
@@ -330,6 +331,7 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 	if (fd < 0) {
 		printf("[TQFTP] unable to open %s (%d), reject\n", filename, errno);
 		tftp_send_error(sock, 1, "file not found");
+		close(sock);
 		return;
 	}
 
@@ -339,6 +341,11 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 	}
 
 	client = calloc(1, sizeof(*client));
+	if (!client) {
+		close(fd);
+		close(sock);
+		return;
+	}
 	client->sq = *sq;
 	client->sock = sock;
 	client->fd = fd;
@@ -533,11 +540,21 @@ static int handle_writer(struct tftp_client *client)
 
 	payload = len - 4;
 
-	ret = write(client->fd, buf + 4, payload);
-	if (ret < 0) {
-		/* XXX: report error */
-		printf("[TQFTP] failed to write data\n");
-		return -1;
+	{
+		const char *data = buf + 4;
+		size_t remaining = payload;
+
+		while (remaining) {
+			ssize_t written = write(client->fd, data, remaining);
+			if (written < 0 && errno == EINTR)
+				continue;
+			if (written <= 0) {
+				printf("[TQFTP] failed to write data\n");
+				return -1;
+			}
+			data += written;
+			remaining -= written;
+		}
 	}
 
 	tftp_send_ack(client->sock, block);
