@@ -30,6 +30,7 @@
  */
 #include <arpa/inet.h>
 #include <sys/stat.h>
+#include <sys/select.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -314,6 +315,11 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 		printf("[TQFTP] unable to create new qrtr socket, reject\n");
 		return;
 	}
+	if (sock >= FD_SETSIZE) {
+		printf("[TQFTP] QRTR socket exceeds select() descriptor limit\n");
+		close(sock);
+		return;
+	}
 
 	ret = connect(sock, (struct sockaddr *)sq, sizeof(*sq));
 	if (ret < 0) {
@@ -360,14 +366,21 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 	list_add(&readers, &client->node);
 
 	if (do_oack) {
-		tftp_send_oack(client->sock, &blksize,
-			       tsize != -1 ? (size_t*)&tsize : NULL,
-			       wsize ? &wsize : NULL,
-			       &client->timeoutms,
-			       rsize ? &rsize : NULL,
-			       seek_requested ? &seek : NULL);
+		ret = tftp_send_oack(client->sock, &blksize,
+				     tsize != -1 ? (size_t*)&tsize : NULL,
+				     wsize ? &wsize : NULL,
+				     &client->timeoutms,
+				     rsize ? &rsize : NULL,
+				     seek_requested ? &seek : NULL);
 	} else {
-		tftp_send_data(client, 1, 0, 0);
+		ret = tftp_send_data(client, 1, 0, 0);
+	}
+	if (ret < 0) {
+		printf("[TQFTP] failed to start RRQ transfer\n");
+		list_del(&client->node);
+		close(client->sock);
+		close(client->fd);
+		free(client);
 	}
 }
 
@@ -412,6 +425,12 @@ static void handle_wrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 	sock = qrtr_open(0);
 	if (sock < 0) {
 		printf("[TQFTP] unable to create new qrtr socket, reject\n");
+		close(fd);
+		return;
+	}
+	if (sock >= FD_SETSIZE) {
+		printf("[TQFTP] QRTR socket exceeds select() descriptor limit\n");
+		close(sock);
 		close(fd);
 		return;
 	}
@@ -618,6 +637,11 @@ int main(int argc __unused, char **argv __unused)
 	fd = qrtr_open(0);
 	if (fd < 0) {
 		fprintf(stderr, "failed to open qrtr socket\n");
+		exit(1);
+	}
+	if (fd >= FD_SETSIZE) {
+		fprintf(stderr, "QRTR socket exceeds select() descriptor limit\n");
+		close(fd);
 		exit(1);
 	}
 
