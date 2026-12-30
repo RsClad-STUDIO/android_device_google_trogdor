@@ -103,21 +103,26 @@ static ssize_t tftp_send_data(struct tftp_client *client,
 	*p++ = (block >> 8) & 0xff;
 	*p++ = block & 0xff;
 
-	len = pread(client->fd, p, client->blksize, (off_t)offset);
-	if (len < 0) {
-		printf("[TQFTP] failed to read data\n");
-		free(buf);
-		return len;
+	if (response_size == SIZE_MAX) {
+		len = 0;
+	} else {
+		len = pread(client->fd, p, client->blksize, (off_t)offset);
+		if (len < 0) {
+			printf("[TQFTP] failed to read data\n");
+			free(buf);
+			return len;
+		}
+
+		if (response_size && (size_t)len < response_size) {
+			printf("[TQFTP] requested final payload exceeds available file data\n");
+			free(buf);
+			errno = EIO;
+			return -1;
+		}
 	}
 
-	if (response_size && (size_t)len < response_size) {
-		printf("[TQFTP] requested final payload exceeds available file data\n");
-		free(buf);
-		errno = EIO;
-		return -1;
-	}
-
-	p += response_size ? response_size : (size_t)len;
+	p += response_size == SIZE_MAX ? 0 :
+		(response_size ? response_size : (size_t)len);
 
 	// printf("[TQFTP] Sending %zd bytes of DATA\n", p - buf);
 	len = send(client->sock, buf, p - buf, 0);
