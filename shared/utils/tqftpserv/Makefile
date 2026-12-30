@@ -21,5 +21,11 @@ install: $(TQFTPSERV) tqftpserv.service
 	@install -D -m 755 $(TQFTPSERV) $(DESTDIR)$(bindir)/$(TQFTPSERV)
 	@install -D -m 644 tqftpserv.service $(DESTDIR)$(servicedir)/tqftpserv.service
 
+host-test: protocol_test
+	./protocol_test
+
+protocol_test: protocol_test.c protocol.h
+	$(CC) -Wall -Wextra -Werror -O2 -o $@ protocol_test.c
+
 clean:
-	rm -f $(TQFTPSERV) $(OBJS) tqftpserv.service
+	rm -f $(TQFTPSERV) $(OBJS) tqftpserv.service protocol_test
