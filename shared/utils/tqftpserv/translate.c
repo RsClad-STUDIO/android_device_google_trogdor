@@ -131,11 +131,11 @@ static int openat_beneath(int base, const char *path, int flags, mode_t mode)
  * translate_readonly() - open "file" residing with remoteproc firmware
  * @file:	file requested, stripped of "/readonly/image/" prefix
  *
- * It is assumed that the readonly files requested by the client resides under
- * /lib/firmware in the same place as its associated remoteproc firmware.  This
- * function scans through all entries under /sys/class/remoteproc and read the
- * dirname of each "firmware" file in an attempt to find, and open(2), the
- * requested file.
+ * It is assumed that readonly files requested by the client reside under
+ * the vendor firmware directory alongside their associated remoteproc image.
+ * This function scans /sys/class/remoteproc, validates each firmware path,
+ * and resolves the requested file beneath the vendor firmware directory
+ * without following symlinks in the firmware path.
  *
  * As these files are readonly, it's not possible to pass flags to open(2).
  *
