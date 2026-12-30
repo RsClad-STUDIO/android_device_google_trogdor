@@ -603,6 +603,7 @@ static int handle_writer(struct tftp_client *client)
 {
 	struct sockaddr_qrtr sq;
 	uint16_t block;
+	size_t next_block;
 	size_t payload;
 	char buf[516];
 	socklen_t sl;
@@ -639,6 +640,19 @@ static int handle_writer(struct tftp_client *client)
 
 	payload = len - 4;
 
+	ret = tqftp_wrq_block_sequence(client->block, block, &next_block);
+	if (ret == 0) {
+		/* Duplicate DATA: ACK it again without writing the payload twice. */
+		ret = tftp_send_ack(client->sock, block);
+		return ret < 0 ? -1 : 1;
+	}
+	if (ret < 0) {
+		printf("[TQFTP] Out-of-sequence WRQ DATA block %u\\n",
+		       (unsigned int)block);
+		tftp_send_error(client->sock, 4, "Out-of-sequence DATA block");
+		return -1;
+	}
+
 	{
 		const char *data = buf + 4;
 		size_t remaining = payload;
@@ -656,6 +670,7 @@ static int handle_writer(struct tftp_client *client)
 		}
 	}
 
+	client->block = next_block;
 	ret = tftp_send_ack(client->sock, block);
 	if (ret < 0) {
 		printf("[TQFTP] failed to send ACK for block %u\\n", (unsigned int)block);
