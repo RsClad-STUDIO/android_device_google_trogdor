@@ -87,7 +87,7 @@ static ssize_t tftp_send_data(struct tftp_client *client,
 	char *buf;
 	char *p;
 
-	if (client->blksize > 4092) {
+	if (client->blksize > TQFTP_MAX_BLKSIZE) {
 		errno = EMSGSIZE;
 		return -1;
 	}
@@ -281,7 +281,7 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 			}
 
 			if (!strcmp(opt, "blksize")) {
-				if (tqftp_parse_uint_option(value, &parsed, 8, 4092) < 0)
+				if (tqftp_parse_uint_option(value, &parsed, 8, TQFTP_MAX_BLKSIZE) < 0)
 					return;
 				blksize = parsed;
 			} else if (!strcmp(opt, "timeoutms")) {
