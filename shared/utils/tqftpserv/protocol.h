@@ -2,6 +2,7 @@
 #define TQFTPSERV_PROTOCOL_H
 
 #include <errno.h>
+#include <limits.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
@@ -51,6 +52,41 @@ static inline int tqftp_packet_string(const char **cursor, const char *end,
     *value = *cursor;
     *cursor = nul + 1;
     return 0;
+}
+
+/* Resolve a zero-based DATA block into a checked file offset and optional
+ * final-block payload length. rsize==0 means read until EOF. */
+static inline int tqftp_transfer_range(size_t seek, size_t rsize,
+                                       size_t block, size_t blksize,
+                                       size_t *offset, size_t *response_size)
+{
+    size_t relative;
+    size_t remaining;
+
+    if (!offset || !response_size || !blksize ||
+        block > SIZE_MAX / blksize)
+        return -1;
+
+    relative = block * blksize;
+    if (seek > SIZE_MAX - relative)
+        return -1;
+
+    *offset = seek + relative;
+    if (*offset > (size_t)SSIZE_MAX)
+        return -1;
+
+    if (!rsize) {
+        *response_size = 0;
+        return 1;
+    }
+    if (relative >= rsize) {
+        *response_size = 0;
+        return 0;
+    }
+
+    remaining = rsize - relative;
+    *response_size = remaining < blksize ? remaining : 0;
+    return 1;
 }
 
 #endif
