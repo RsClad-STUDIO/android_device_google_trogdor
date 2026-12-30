@@ -393,6 +393,11 @@ static void handle_wrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 	}
 
 	client = calloc(1, sizeof(*client));
+	if (!client) {
+		close(sock);
+		close(fd);
+		return;
+	}
 	client->sq = *sq;
 	client->sock = sock;
 	client->fd = fd;
@@ -611,12 +616,17 @@ int main(int argc __unused, char **argv __unused)
 
 		if (FD_ISSET(fd, &rfds)) {
 			sl = sizeof(sq);
-			len = recvfrom(fd, buf, sizeof(buf), 0, (void *)&sq, &sl);
+			len = recvfrom(fd, buf, sizeof(buf), MSG_TRUNC, (void *)&sq, &sl);
 			if (len < 0) {
 				ret = -errno;
 				if (ret != -ENETRESET)
 					fprintf(stderr, "[TQFTP] recvfrom failed: %d\n", ret);
 				return ret;
+			}
+
+			if (len > sizeof(buf)) {
+				fprintf(stderr, "[TQFTP] oversized control datagram rejected\\n");
+				continue;
 			}
 
 			/* Ignore control messages */
