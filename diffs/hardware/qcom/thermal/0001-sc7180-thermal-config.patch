@@ -1,0 +1,61 @@
+diff --git a/thermalConfig.cpp b/thermalConfig.cpp
+index 8d73c18..0000000 100644
+--- a/thermalConfig.cpp
++++ b/thermalConfig.cpp
+@@ -130,1 +130,46 @@
++	std::vector<std::string> cpu_sensors_sc7180 = {
++		"cpu0-thermal",
++		"cpu1-thermal",
++		"cpu2-thermal",
++		"cpu3-thermal",
++		"cpu4-thermal",
++		"cpu5-thermal",
++		"cpu6-thermal",
++		"cpu7-thermal",
++	};
++
++	std::vector<struct target_therm_cfg> sensor_cfg_sc7180 = {
++		{
++			TemperatureType::CPU,
++			cpu_sensors_sc7180,
++			"",
++			{
++			[MODERATE] = 90000,
++			[SEVERE] = 95000,
++			[SHUTDOWN] = 110000,
++			},
++			true,
++		},
++		{
++			TemperatureType::GPU,
++			{ "gpuss0-thermal" },
++			"GPU0",
++			{
++			[SEVERE] = 95000,
++			[SHUTDOWN] = 110000,
++			},
++			true,
++		},
++		{
++			TemperatureType::GPU,
++			{ "gpuss1-thermal" },
++			"GPU1",
++			{
++			[SEVERE] = 95000,
++			[SHUTDOWN] = 110000,
++			},
++			true,
++		},
++	};
++
+ 	std::vector<std::string> cpu_sensors_scuba =
+@@ -5121,3 +5166,4 @@
+ 		{774, ravelin_common}, //Clarence Industrial IOT
+ 		{773, ravelin_common}, //Clarence Industrial IOT without modem
++		{425, sensor_cfg_sc7180}, //SC7180
+ 	};
+@@ -5244,3 +5290,4 @@
+ 		{549, "anorak"},
+ 		{649, "anorakp"},
++		{425, "sc7180"}, //No battery/BCL thermal zones in SC7180 DTS
+ 	};
