@@ -87,7 +87,7 @@ PRODUCT_COPY_FILES += \
 # Power statistics, Health, and Thermal AIDL HALs
 PRODUCT_PACKAGES += \
     android.hardware.power.stats-service.example \
-    com.android.hardware.thermal \
+    android.hardware.thermal-service.qti \
     android.hardware.health-service.example
 
 # Lights HAL
