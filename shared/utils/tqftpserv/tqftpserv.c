@@ -374,6 +374,8 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 				     &client->timeoutms,
 				     rsize ? &rsize : NULL,
 				     seek_requested ? &seek : NULL);
+		if (ret < 2)
+			ret = -1;
 	} else {
 		ret = tftp_send_data(client, 1, 0, 0);
 		if (ret >= 4) {
@@ -388,8 +390,6 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 		} else {
 			ret = -1;
 		}
-	} else if (ret < 2) {
-		ret = -1;
 	}
 	if (ret < 0) {
 		printf("[TQFTP] failed to start RRQ transfer\n");
