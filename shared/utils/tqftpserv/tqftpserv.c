@@ -513,7 +513,7 @@ static int handle_reader(struct tftp_client *client)
 		return -1;
 	}
 
-	if (len != 4)
+	if (len < 2 || len > sizeof(buf))
 		return -1;
 
 	/* Drop unsolicited messages */
@@ -538,7 +538,7 @@ static int handle_reader(struct tftp_client *client)
 				       error_code, buf + 4);
 		}
 		return -1;
-	} else if (opcode != OP_ACK || len < 4) {
+	} else if (opcode != OP_ACK || len != 4) {
 		printf("[TQFTP] Expected ACK, got %d\n", opcode);
 		return -1;
 	}
@@ -657,7 +657,7 @@ static int handle_writer(struct tftp_client *client)
 		return ret < 0 ? -1 : 1;
 	}
 	if (ret < 0) {
-		printf("[TQFTP] Out-of-sequence WRQ DATA block %u\\n",
+		printf("[TQFTP] Out-of-sequence WRQ DATA block %u\n",
 		       (unsigned int)block);
 		tftp_send_error(client->sock, 4, "Out-of-sequence DATA block");
 		return -1;
@@ -683,7 +683,7 @@ static int handle_writer(struct tftp_client *client)
 	client->block = next_block;
 	ret = tftp_send_ack(client->sock, block);
 	if (ret < 0) {
-		printf("[TQFTP] failed to send ACK for block %u\\n", (unsigned int)block);
+		printf("[TQFTP] failed to send ACK for block %u\n", (unsigned int)block);
 		return -1;
 	}
 
@@ -796,16 +796,24 @@ int main(int argc __unused, char **argv __unused)
 
 				switch (pkt.type) {
 				case QRTR_TYPE_BYE:
-					// fprintf(stderr, "[TQFTP] got bye\n");
 					list_for_each_entry_safe(client, next, &writers, node) {
+						if (client->sq.sq_node == sq.sq_node)
+							client_close_and_free(client);
+					}
+					list_for_each_entry_safe(client, next, &readers, node) {
 						if (client->sq.sq_node == sq.sq_node)
 							client_close_and_free(client);
 					}
 					break;
 				case QRTR_TYPE_DEL_CLIENT:
-					// fprintf(stderr, "[TQFTP] got del_client\n");
 					list_for_each_entry_safe(client, next, &writers, node) {
-						if (!memcmp(&client->sq, &sq, sizeof(sq)))
+						if (client->sq.sq_node == sq.sq_node &&
+						    client->sq.sq_port == sq.sq_port)
+							client_close_and_free(client);
+					}
+					list_for_each_entry_safe(client, next, &readers, node) {
+						if (client->sq.sq_node == sq.sq_node &&
+						    client->sq.sq_port == sq.sq_port)
 							client_close_and_free(client);
 					}
 					break;
