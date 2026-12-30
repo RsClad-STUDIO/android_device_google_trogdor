@@ -378,8 +378,18 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 		ret = tftp_send_data(client, 1, 0, 0);
 		if (ret >= 4) {
 			client->last_sent = 1;
-			client->final_sent = (size_t)(ret - 4) < client->blksize;
+			int final = tqftp_data_is_final(client->rsize, 1,
+							client->blksize,
+							(size_t)ret - 4);
+			if (final < 0)
+				ret = -1;
+			else
+				client->final_sent = final;
+		} else {
+			ret = -1;
 		}
+	} else if (ret < 2) {
+		ret = -1;
 	}
 	if (ret < 0) {
 		printf("[TQFTP] failed to start RRQ transfer\n");
@@ -574,9 +584,13 @@ static int handle_reader(struct tftp_client *client)
 		if (block > client->last_sent)
 			client->last_sent = block;
 
-		if (payload_size < client->blksize ||
-		    (client->rsize && block >=
-		     (client->rsize + client->blksize - 1) / client->blksize)) {
+		ret = tqftp_data_is_final(client->rsize, block,
+					  client->blksize, payload_size);
+		if (ret < 0) {
+			printf("[TQFTP] invalid DATA payload length or block range\n");
+			return -1;
+		}
+		if (ret) {
 			client->final_sent = true;
 			break;
 		}
