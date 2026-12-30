@@ -9,10 +9,11 @@ static void test_uint_options(void)
 {
     size_t value = 99;
 
-    assert(tqftp_parse_uint_option("8", &value, 8, 4092) == 0);
+    assert(tqftp_parse_uint_option("8", &value, 8, TQFTP_MAX_BLKSIZE) == 0);
     assert(value == 8);
-    assert(tqftp_parse_uint_option("4092", &value, 8, 4092) == 0);
-    assert(value == 4092);
+    assert(tqftp_parse_uint_option("4060", &value, 8, TQFTP_MAX_BLKSIZE) == 0);
+    assert(value == TQFTP_MAX_BLKSIZE);
+    assert(tqftp_parse_uint_option("4061", &value, 8, TQFTP_MAX_BLKSIZE) < 0);
     assert(tqftp_parse_uint_option("0", &value, 0, 100) == 0);
     assert(value == 0);
     assert(tqftp_parse_uint_option("0007", &value, 1, 10) == 0);
