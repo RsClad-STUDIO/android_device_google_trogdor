@@ -52,6 +52,8 @@ AB_OTA_PARTITIONS += \
 # Soong namespaces
 PRODUCT_SOONG_NAMESPACES += \
     $(DEVICE_PATH) \
+    hardware/google/interfaces \
+    hardware/google/pixel \
     hardware/qcom/wlan \
     hardware/qcom/wlan/legacy
 
@@ -76,9 +78,14 @@ PRODUCT_PACKAGES += \
     com.android.hardware.boot \
     android.hardware.boot-service.default_recovery
 
-# Power, Health, and Thermal AIDL HALs
+# Power HAL: use libperfmgr so Android performance hints reach CPUFreq.
+include hardware/google/pixel/power-libperfmgr/aidl/device.mk
+
+PRODUCT_COPY_FILES += \
+    $(DEVICE_PATH)/powerhint.json:$(TARGET_COPY_OUT_VENDOR)/etc/powerhint.json
+
+# Power statistics, Health, and Thermal AIDL HALs
 PRODUCT_PACKAGES += \
-    android.hardware.power-service.example \
     android.hardware.power.stats-service.example \
     com.android.hardware.thermal \
     android.hardware.health-service.example
