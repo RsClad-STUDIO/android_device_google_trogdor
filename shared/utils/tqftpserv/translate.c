@@ -37,6 +37,7 @@
 #include <libgen.h>
 #include <limits.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -44,6 +45,80 @@
 
 #define READONLY_PATH	"/readonly/firmware/image/"
 #define READWRITE_PATH	"/readwrite/"
+
+/* Reject absolute paths, empty components, and dot components. */
+static int valid_relative_path(const char *path)
+{
+	const char *p = path;
+
+	if (!path || !*path || *path == '/' || strnlen(path, PATH_MAX) >= PATH_MAX)
+		return 0;
+
+	while (*p) {
+		const char *start = p;
+		size_t length;
+
+		while (*p && *p != '/')
+			p++;
+		length = p - start;
+		if (!length || (length == 1 && start[0] == '.') ||
+		    (length == 2 && start[0] == '.' && start[1] == '.'))
+			return 0;
+		if (*p == '/') {
+			p++;
+			if (!*p)
+				return 0;
+		}
+	}
+
+	return 1;
+}
+
+/* Walk each directory with O_NOFOLLOW so no component can escape via symlink. */
+static int openat_beneath(int base, const char *path, int flags, mode_t mode)
+{
+	char *copy, *component, *slash;
+	int dir, next, fd;
+
+	if (!valid_relative_path(path)) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	copy = strdup(path);
+	if (!copy)
+		return -1;
+	dir = dup(base);
+	if (dir < 0) {
+		free(copy);
+		return -1;
+	}
+
+	component = copy;
+	for (;;) {
+		slash = strchr(component, '/');
+		if (slash)
+			*slash = '\0';
+
+		if (slash) {
+			next = openat(dir, component,
+				      O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+			close(dir);
+			if (next < 0) {
+				free(copy);
+				return -1;
+			}
+			dir = next;
+			component = slash + 1;
+		} else {
+			fd = openat(dir, component, flags | O_NOFOLLOW | O_CLOEXEC,
+				    mode);
+			close(dir);
+			free(copy);
+			return fd;
+		}
+	}
+}
 
 #ifndef ANDROID
 #define FIRMWARE_BASE	"/lib/firmware/"
@@ -106,7 +181,7 @@ static int translate_readonly(const char *file)
 
 		n = read(firmware_fd, firmware_value, sizeof(firmware_value));
 		close(firmware_fd);
-		if (n < 0) {
+		if (n < 0 || (size_t)n >= sizeof(firmware_value)) {
 			continue;
 		}
 		firmware_value[n] = '\0';
@@ -155,13 +230,13 @@ static int translate_readwrite(const char *file, int flags)
 		return -1;
 	}
 
-	base = open(TQFTPSERV_TMP, O_RDONLY | O_DIRECTORY);
+	base = open(TQFTPSERV_TMP, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
 	if (base < 0) {
 		warn("failed top open temporary tqftpserv directory");
 		return -1;
 	}
 
-	fd = openat(base, file, flags, 0600);
+	fd = openat_beneath(base, file, flags, 0600);
 	close(base);
 	if (fd < 0)
 		warn("failed to open %s", file);
@@ -179,10 +254,16 @@ static int translate_readwrite(const char *file, int flags)
  */
 int translate_open(const char *path, int flags)
 {
-	if (!strncmp(path, READONLY_PATH, strlen(READONLY_PATH)))
-		return translate_readonly(path + strlen(READONLY_PATH));
-	else if (!strncmp(path, READWRITE_PATH, strlen(READWRITE_PATH)))
+	if (!strncmp(path, READONLY_PATH, strlen(READONLY_PATH))) {
+		const char *relative = path + strlen(READONLY_PATH);
+		if (!valid_relative_path(relative)) {
+			errno = EINVAL;
+			return -1;
+		}
+		return translate_readonly(relative);
+	} else if (!strncmp(path, READWRITE_PATH, strlen(READWRITE_PATH))) {
 		return translate_readwrite(path + strlen(READWRITE_PATH), flags);
+	}
 
 	fprintf(stderr, "invalid path %s, rejecting\n", path);
 	errno = ENOENT;
