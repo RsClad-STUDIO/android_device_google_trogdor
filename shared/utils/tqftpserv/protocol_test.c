@@ -71,7 +71,9 @@ static void test_transfer_ranges(void)
     assert(offset == 1152 && response_size == 1);
     assert(tqftp_transfer_range(0, 1024, 1, 512, &offset, &response_size) == 1);
     assert(offset == 512 && response_size == 0);
-    assert(tqftp_transfer_range(0, 1024, 2, 512, &offset, &response_size) == 0);
+    assert(tqftp_transfer_range(0, 1024, 2, 512, &offset, &response_size) == 1);
+    assert(offset == 1024 && response_size == SIZE_MAX);
+    assert(tqftp_transfer_range(0, 1024, 3, 512, &offset, &response_size) == 0);
     assert(tqftp_transfer_range(SIZE_MAX - 10, 0, 1, 512, &offset, &response_size) < 0);
     assert(tqftp_transfer_range(0, 0, SIZE_MAX, 512, &offset, &response_size) < 0);
 }
@@ -103,7 +105,8 @@ static void test_final_data_detection(void)
     assert(tqftp_data_is_final(0, 1, 512, 511) == 1);
     assert(tqftp_data_is_final(0, 1, 512, 0) == 1);
     assert(tqftp_data_is_final(1024, 1, 512, 512) == 0);
-    assert(tqftp_data_is_final(1024, 2, 512, 512) == 1);
+    assert(tqftp_data_is_final(1024, 2, 512, 512) == 0);
+    assert(tqftp_data_is_final(1024, 3, 512, 0) == 1);
     assert(tqftp_data_is_final(1025, 3, 512, 1) == 1);
     assert(tqftp_data_is_final(1, 1, 512, 1) == 1);
     assert(tqftp_data_is_final(0, 0, 512, 0) < 0);
