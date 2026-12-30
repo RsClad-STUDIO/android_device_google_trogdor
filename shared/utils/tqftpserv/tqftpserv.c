@@ -40,6 +40,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include <stdbool.h>
 #include <unistd.h>
 
 #include "list.h"
@@ -172,7 +173,7 @@ static int tftp_send_oack(int sock, size_t *blocksize, size_t *tsize,
 		*p++ = '\0';
 	}
 
-	if (tsize && *tsize != -1) {
+	if (tsize) {
 		strcpy(p, "tsize");
 		p += 6;
 
