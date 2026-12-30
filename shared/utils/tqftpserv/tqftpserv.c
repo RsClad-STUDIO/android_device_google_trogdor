@@ -307,7 +307,7 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 
 	if (tsize != -1) {
 		if (fstat(fd, &sb) < 0 || sb.st_size < 0) {
-			printf("[TQFTP] unable to determine file size for %s\\n", filename);
+			printf("[TQFTP] unable to determine file size for %s\n", filename);
 			close(fd);
 			close(sock);
 			return;
