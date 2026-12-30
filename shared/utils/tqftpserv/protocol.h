@@ -9,6 +9,12 @@
 #include <string.h>
 
 /*
+ * Trogdor uses QRTR over Qualcomm SMD. SMD receive bounce buffers are 4 KiB;
+ * the QRTR v1 header is 32 bytes and TFTP DATA adds 4 bytes.
+ */
+#define TQFTP_MAX_BLKSIZE (4096 - 32 - 4)
+
+/*
  * Parse an unsigned decimal option without accepting signs or whitespace.
  * The caller supplies protocol-specific inclusive bounds.
  */
