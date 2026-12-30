@@ -165,6 +165,7 @@ static int translate_readonly(const char *file)
 		warn("failed to opendir");
 		goto close_class;
 	}
+	class_fd = -1; /* fdopendir() owns the descriptor after success. */
 
 	while ((de = readdir(class_dir)) != NULL) {
 		if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, ".."))
@@ -175,7 +176,7 @@ static int translate_readonly(const char *file)
 		strcpy(firmware_attr, de->d_name);
 		strcat(firmware_attr, "/firmware");
 
-		firmware_fd = openat(class_fd, firmware_attr, O_RDONLY);
+		firmware_fd = openat(dirfd(class_dir), firmware_attr, O_RDONLY);
 		if (firmware_fd < 0)
 			continue;
 
@@ -206,7 +207,8 @@ static int translate_readonly(const char *file)
 	closedir(class_dir);
 
 close_class:
-	close(class_fd);
+	if (class_fd >= 0)
+		close(class_fd);
 
 	return fd;
 }
