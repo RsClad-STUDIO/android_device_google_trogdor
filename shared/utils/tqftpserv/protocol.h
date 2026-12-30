@@ -117,7 +117,7 @@ static inline int tqftp_data_is_final(size_t rsize, size_t block,
     if (payload_size < blksize)
         return 1;
 
-    if (rsize && block * blksize >= rsize)
+    if (rsize && block * blksize > rsize)
         return 1;
 
     return 0;
@@ -148,8 +148,13 @@ static inline int tqftp_transfer_range(size_t seek, size_t rsize,
         *response_size = 0;
         return 1;
     }
-    if (relative >= rsize) {
-        *response_size = 0;
+    if (relative > rsize)
+        return 0;
+    if (relative == rsize) {
+        if (rsize % blksize == 0) {
+            *response_size = SIZE_MAX; /* Force the terminal zero-length DATA. */
+            return 1;
+        }
         return 0;
     }
 
