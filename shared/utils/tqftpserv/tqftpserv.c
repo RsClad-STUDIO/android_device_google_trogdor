@@ -43,6 +43,7 @@
 
 #include "list.h"
 #include "translate.h"
+#include "protocol.h"
 
 #define MAX(x, y) ((x) > (y) ? (x) : (y))
 
@@ -73,38 +74,6 @@ struct tftp_client {
 
 static struct list_head readers = LIST_INIT(readers);
 static struct list_head writers = LIST_INIT(writers);
-
-static int parse_uint_option(const char *value, size_t *result,
-                             size_t minimum, size_t maximum)
-{
-    char *end;
-    unsigned long long parsed;
-
-    if (!value || !*value || *value == '-' || *value == '+')
-        return -1;
-    errno = 0;
-    parsed = strtoull(value, &end, 10);
-    if (errno || *end || parsed < minimum || parsed > maximum)
-        return -1;
-    *result = (size_t)parsed;
-    return 0;
-}
-
-/* Parse a non-empty NUL-terminated field within the received packet. */
-static int packet_string(const char **cursor, const char *end,
-                         const char **value)
-{
-    const char *nul;
-
-    if (*cursor >= end)
-        return -1;
-    nul = memchr(*cursor, '\0', end - *cursor);
-    if (!nul || nul == *cursor)
-        return -1;
-    *value = *cursor;
-    *cursor = nul + 1;
-    return 0;
-}
 
 static ssize_t tftp_send_data(struct tftp_client *client,
 			      unsigned int block, size_t offset)
@@ -262,8 +231,8 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
     }
 
     p = buf + 2;
-    if (packet_string(&p, buf + len, &filename) < 0 ||
-        packet_string(&p, buf + len, &mode) < 0) {
+    if (tqftp_packet_string(&p, buf + len, &filename) < 0 ||
+        tqftp_packet_string(&p, buf + len, &mode) < 0) {
         printf("[TQFTP] malformed RRQ fields, reject\n");
         return;
     }
@@ -282,30 +251,30 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 		while (p < buf + len) {
 			size_t parsed;
 
-			if (packet_string(&p, buf + len, &opt) < 0 ||
-			    packet_string(&p, buf + len, &value) < 0) {
+			if (tqftp_packet_string(&p, buf + len, &opt) < 0 ||
+			    tqftp_packet_string(&p, buf + len, &value) < 0) {
 				printf("[TQFTP] malformed RRQ option, reject\n");
 				return;
 			}
 
 			if (!strcmp(opt, "blksize")) {
-				if (parse_uint_option(value, &parsed, 8, 4092) < 0)
+				if (tqftp_parse_uint_option(value, &parsed, 8, 4092) < 0)
 					return;
 				blksize = parsed;
 			} else if (!strcmp(opt, "timeoutms")) {
-				if (parse_uint_option(value, &parsed, 1, 60000) < 0)
+				if (tqftp_parse_uint_option(value, &parsed, 1, 60000) < 0)
 					return;
 				timeoutms = parsed;
 			} else if (!strcmp(opt, "tsize")) {
-				if (parse_uint_option(value, &parsed, 0, SSIZE_MAX) < 0)
+				if (tqftp_parse_uint_option(value, &parsed, 0, SSIZE_MAX) < 0)
 					return;
 				tsize = parsed;
 			} else if (!strcmp(opt, "rsize")) {
-				if (parse_uint_option(value, &parsed, 0, 4092) < 0)
+				if (tqftp_parse_uint_option(value, &parsed, 0, 4092) < 0)
 					return;
 				rsize = parsed;
 			} else if (!strcmp(opt, "wsize")) {
-				if (parse_uint_option(value, &parsed, 1, 64) < 0)
+				if (tqftp_parse_uint_option(value, &parsed, 1, 64) < 0)
 					return;
 				wsize = parsed;
 			} else {
@@ -386,8 +355,8 @@ static void handle_wrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
     {
         const char *p = buf + 2;
         const char *end = buf + len;
-        if (packet_string(&p, end, &filename) < 0 ||
-            packet_string(&p, end, &mode) < 0 || p != end) {
+        if (tqftp_packet_string(&p, end, &filename) < 0 ||
+            tqftp_packet_string(&p, end, &mode) < 0 || p != end) {
             printf("[TQFTP] malformed WRQ fields, reject\n");
             return;
         }
