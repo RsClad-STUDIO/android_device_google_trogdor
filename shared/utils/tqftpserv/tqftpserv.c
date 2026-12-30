@@ -219,7 +219,7 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 	size_t blksize = 512;
 	unsigned int timeoutms = 1000;
 	size_t rsize = 0;
-	size_t wsize = 0;
+	size_t wsize = 1;
 	bool do_oack = false;
 	int sock;
 	int ret;
@@ -306,7 +306,12 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 	}
 
 	if (tsize != -1) {
-		fstat(fd, &sb);
+		if (fstat(fd, &sb) < 0 || sb.st_size < 0) {
+			printf("[TQFTP] unable to determine file size for %s\\n", filename);
+			close(fd);
+			close(sock);
+			return;
+		}
 		tsize = sb.st_size;
 	}
 
@@ -330,7 +335,7 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 
 	if (do_oack) {
 		tftp_send_oack(client->sock, &blksize,
-			       tsize ? (size_t*)&tsize : NULL,
+			       tsize != -1 ? (size_t*)&tsize : NULL,
 			       wsize ? &wsize : NULL,
 			       &client->timeoutms,
 			       rsize ? &rsize: NULL);
@@ -419,7 +424,7 @@ static void handle_wrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 static int handle_reader(struct tftp_client *client)
 {
 	struct sockaddr_qrtr sq;
-	uint16_t block;
+	unsigned int block;
 	uint16_t last;
 	char buf[128];
 	socklen_t sl;
@@ -461,7 +466,7 @@ static int handle_reader(struct tftp_client *client)
 	last = ((unsigned char)buf[2] << 8) | (unsigned char)buf[3];
 	// printf("[TQFTP] Got ack for %d\n", last);
 
-	for (block = last; block < last + client->wsize; block++) {
+	for (block = last; block < (unsigned int)last + client->wsize; block++) {
 		n = tftp_send_data(client, block + 1,
 				   block * client->blksize);
 		if (n < 0) {
