@@ -608,7 +608,7 @@ static int handle_writer(struct tftp_client *client)
 
 	ret = tftp_send_ack(client->sock, block);
 	if (ret < 0) {
-		printf("[TQFTP] failed to send ACK for block %u\\n", block);
+		printf("[TQFTP] failed to send ACK for block %u\\n", (unsigned int)block);
 		return -1;
 	}
 
