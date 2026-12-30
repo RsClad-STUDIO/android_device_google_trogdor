@@ -31,6 +31,24 @@ static void test_uint_options(void)
     assert(tqftp_parse_uint_option("1", &value, 2, 1) < 0);
 }
 
+static void test_transfer_ranges(void)
+{
+    size_t offset = 0;
+    size_t response_size = 0;
+
+    assert(tqftp_transfer_range(0, 0, 0, 512, &offset, &response_size) == 1);
+    assert(offset == 0 && response_size == 0);
+    assert(tqftp_transfer_range(4096, 0, 2, 512, &offset, &response_size) == 1);
+    assert(offset == 5120 && response_size == 0);
+    assert(tqftp_transfer_range(128, 1025, 2, 512, &offset, &response_size) == 1);
+    assert(offset == 1152 && response_size == 1);
+    assert(tqftp_transfer_range(0, 1024, 1, 512, &offset, &response_size) == 1);
+    assert(offset == 512 && response_size == 0);
+    assert(tqftp_transfer_range(0, 1024, 2, 512, &offset, &response_size) == 0);
+    assert(tqftp_transfer_range(SIZE_MAX - 10, 0, 1, 512, &offset, &response_size) < 0);
+    assert(tqftp_transfer_range(0, 0, SIZE_MAX, 512, &offset, &response_size) < 0);
+}
+
 static void test_packet_strings(void)
 {
     const char packet[] = { 'f', 'i', 'l', 'e', '\0', 'o', 'c', 't', 'e', 't', '\0' };
@@ -62,6 +80,7 @@ static void test_packet_strings(void)
 int main(void)
 {
     test_uint_options();
+    test_transfer_ranges();
     test_packet_strings();
     puts("TQFTP protocol parser tests: PASS");
     return 0;
