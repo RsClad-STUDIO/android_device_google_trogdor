@@ -83,7 +83,7 @@ static void test_wrq_block_sequence(void)
     size_t next = 0;
 
     assert(tqftp_wrq_block_sequence(0, 1, &next) == 1 && next == 1);
-    assert(tqftp_wrq_block_sequence(0, 0, &next) == 0 && next == 0);
+    assert(tqftp_wrq_block_sequence(0, 0, &next) < 0);
     assert(tqftp_wrq_block_sequence(0, 2, &next) < 0);
 
     assert(tqftp_wrq_block_sequence(65534, 65535, &next) == 1);
