@@ -98,7 +98,7 @@ static inline int tqftp_wrq_block_sequence(size_t last_block, uint16_t wire_bloc
         return 1;
     }
 
-    if (wire_block == (uint16_t)last_block) {
+    if (last_block && wire_block == (uint16_t)last_block) {
         *next_block = last_block;
         return 0;
     }
