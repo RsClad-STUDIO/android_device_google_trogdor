@@ -58,6 +58,7 @@ VENDOR_DLKM_KERNEL_MODULES_LIST := \
     qcom-spmi-adc-tm5.ko \
     qcom-spmi-adc5.ko \
     qcom-spmi-temp-alarm.ko \
+    qcom_tsens.ko \
     qcom_q6v5_adsp.ko \
     qcom_q6v5_pas.ko \
     qcom_stats.ko \
