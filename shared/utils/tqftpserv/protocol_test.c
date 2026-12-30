@@ -31,6 +31,32 @@ static void test_uint_options(void)
     assert(tqftp_parse_uint_option("1", &value, 2, 1) < 0);
 }
 
+static void test_ack_sequence_unwrap(void)
+{
+    size_t absolute = 0;
+
+    assert(tqftp_ack_to_absolute(0, 4, 0, &absolute) == 0);
+    assert(absolute == 0);
+    assert(tqftp_ack_to_absolute(0, 4, 3, &absolute) == 0);
+    assert(absolute == 3);
+    assert(tqftp_ack_to_absolute(0, 4, 5, &absolute) < 0);
+
+    /* ACK sequence crosses 65535 -> 0 while absolute block count continues. */
+    assert(tqftp_ack_to_absolute(65534, 65537, 0, &absolute) == 0);
+    assert(absolute == 65536);
+    assert(tqftp_ack_to_absolute(65534, 65537, 1, &absolute) == 0);
+    assert(absolute == 65537);
+    assert(tqftp_ack_to_absolute(65534, 65537, 2, &absolute) < 0);
+
+    assert(tqftp_ack_to_absolute(10, 9, 10, &absolute) < 0);
+    assert(tqftp_ack_to_absolute(0, (size_t)UINT16_MAX + 1,
+                                 0, &absolute) < 0);
+    assert(tqftp_ack_to_absolute(SIZE_MAX, SIZE_MAX, 65535,
+                                 &absolute) == 0);
+    assert(absolute == SIZE_MAX);
+    assert(tqftp_ack_to_absolute(0, 0, 0, NULL) < 0);
+}
+
 static void test_transfer_ranges(void)
 {
     size_t offset = 0;
@@ -81,6 +107,7 @@ int main(void)
 {
     test_uint_options();
     test_transfer_ranges();
+    test_ack_sequence_unwrap();
     test_packet_strings();
     puts("TQFTP protocol parser tests: PASS");
     return 0;
