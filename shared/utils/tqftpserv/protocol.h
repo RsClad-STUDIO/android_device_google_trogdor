@@ -27,7 +27,7 @@ static inline int tqftp_parse_uint_option(const char *value, size_t *result,
 
     errno = 0;
     parsed = strtoull(value, &end, 10);
-    if (errno == ERANGE || *end != '\\0' ||
+    if (errno == ERANGE || *end != '\0' ||
         parsed < minimum || parsed > maximum)
         return -1;
 
@@ -44,7 +44,7 @@ static inline int tqftp_packet_string(const char **cursor, const char *end,
     if (!cursor || !*cursor || !end || !value || *cursor >= end)
         return -1;
 
-    nul = memchr(*cursor, '\\0', (size_t)(end - *cursor));
+    nul = memchr(*cursor, '\0', (size_t)(end - *cursor));
     if (!nul || nul == *cursor)
         return -1;
 
