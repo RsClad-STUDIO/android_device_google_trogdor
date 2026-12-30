@@ -96,7 +96,14 @@ static ssize_t tftp_send_data(struct tftp_client *client,
 	char *buf;
 	char *p;
 
+	if (client->blksize > 4092) {
+		errno = EMSGSIZE;
+		return -1;
+	}
+
 	buf = malloc(4 + client->blksize);
+	if (!buf)
+		return -1;
 	p = buf;
 
 	*p++ = 0;
@@ -422,6 +429,9 @@ static int handle_reader(struct tftp_client *client)
 		return -1;
 	}
 
+	if (len < 2)
+		return -1;
+
 	/* Drop unsolicited messages */
 	if (sq.sq_node != client->sq.sq_node ||
 	    sq.sq_port != client->sq.sq_port) {
@@ -429,9 +439,10 @@ static int handle_reader(struct tftp_client *client)
 		return -1;
 	}
 
-	opcode = buf[0] << 8 | buf[1];
+	opcode = ((unsigned char)buf[0] << 8) | (unsigned char)buf[1];
 	if (opcode == OP_ERROR) {
-		buf[len] = '\0';
+		if (len < 5 || !memchr(buf + 4, '\0', len - 4))
+			return -1;
 		printf("[TQFTP] Remote returned an error: %s\n", buf + 4);
 		return -1;
 	} else if (opcode != OP_ACK) {
