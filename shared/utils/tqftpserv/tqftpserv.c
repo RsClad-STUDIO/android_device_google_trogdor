@@ -73,6 +73,22 @@ struct tftp_client {
 static struct list_head readers = LIST_INIT(readers);
 static struct list_head writers = LIST_INIT(writers);
 
+static int parse_uint_option(const char *value, size_t *result,
+                             size_t minimum, size_t maximum)
+{
+    char *end;
+    unsigned long long parsed;
+
+    if (!value || !*value || *value == '-' || *value == '+')
+        return -1;
+    errno = 0;
+    parsed = strtoull(value, &end, 10);
+    if (errno || *end || parsed < minimum || parsed > maximum)
+        return -1;
+    *result = (size_t)parsed;
+    return 0;
+}
+
 /* Parse a non-empty NUL-terminated field within the received packet. */
 static int packet_string(const char **cursor, const char *end,
                          const char **value)
@@ -263,29 +279,38 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 		do_oack = true;
 
 		while (p < buf + len) {
-			/* XXX: ensure we're not running off the end */
-			opt = p;
-			p += strlen(p) + 1;
+			size_t parsed;
 
-			/* XXX: ensure we're not running off the end */
-			value = p;
-			p += strlen(p) + 1;
+			if (packet_string(&p, buf + len, &opt) < 0 ||
+			    packet_string(&p, buf + len, &value) < 0) {
+				printf("[TQFTP] malformed RRQ option, reject\\n");
+				return;
+			}
 
 			if (!strcmp(opt, "blksize")) {
-				blksize = atoi(value);
+				if (parse_uint_option(value, &parsed, 8, 4092) < 0)
+					return;
+				blksize = parsed;
 			} else if (!strcmp(opt, "timeoutms")) {
-				timeoutms = atoi(value);
+				if (parse_uint_option(value, &parsed, 1, 60000) < 0)
+					return;
+				timeoutms = parsed;
 			} else if (!strcmp(opt, "tsize")) {
-				tsize = atoi(value);
+				if (parse_uint_option(value, &parsed, 0, SIZE_MAX) < 0)
+					return;
+				tsize = parsed;
 			} else if (!strcmp(opt, "rsize")) {
-				rsize = atoi(value);
+				if (parse_uint_option(value, &parsed, 0, 4092) < 0)
+					return;
+				rsize = parsed;
 			} else if (!strcmp(opt, "wsize")) {
-				wsize = atoi(value);
+				if (parse_uint_option(value, &parsed, 1, 64) < 0)
+					return;
+				wsize = parsed;
 			} else {
-				printf("[TQFTP] Ignoring unknown option '%s'\n", opt);
+				printf("[TQFTP] Ignoring unknown option '%s'\\n", opt);
 			}
-		}
-	}
+		}	}
 
 	sock = qrtr_open(0);
 	if (sock < 0) {
@@ -445,7 +470,7 @@ static int handle_reader(struct tftp_client *client)
 			return -1;
 		printf("[TQFTP] Remote returned an error: %s\n", buf + 4);
 		return -1;
-	} else if (opcode != OP_ACK) {
+	} else if (opcode != OP_ACK || len < 4) {
 		printf("[TQFTP] Expected ACK, got %d\n", opcode);
 		return -1;
 	}
