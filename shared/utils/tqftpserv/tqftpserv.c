@@ -625,7 +625,7 @@ int main(int argc __unused, char **argv __unused)
 			}
 
 			if (len > sizeof(buf)) {
-				fprintf(stderr, "[TQFTP] oversized control datagram rejected\\n");
+				fprintf(stderr, "[TQFTP] oversized control datagram rejected\n");
 				continue;
 			}
 
