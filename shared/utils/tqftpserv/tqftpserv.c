@@ -32,6 +32,7 @@
 #include <sys/stat.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <libgen.h>
 #include <libqrtr.h>
 #include <stdio.h>
@@ -171,7 +172,7 @@ static int tftp_send_oack(int sock, size_t *blocksize, size_t *tsize,
 		strcpy(p, "blksize");
 		p += 8;
 
-		n = sprintf(p, "%zd", *blocksize);
+		n = sprintf(p, "%zu", *blocksize);
 		p += n;
 		*p++ = '\0';
 	}
@@ -180,7 +181,7 @@ static int tftp_send_oack(int sock, size_t *blocksize, size_t *tsize,
 		strcpy(p, "timeoutms");
 		p += 10;
 
-		n = sprintf(p, "%d", *timeoutms);
+		n = sprintf(p, "%u", *timeoutms);
 		p += n;
 		*p++ = '\0';
 	}
@@ -189,7 +190,7 @@ static int tftp_send_oack(int sock, size_t *blocksize, size_t *tsize,
 		strcpy(p, "tsize");
 		p += 6;
 
-		n = sprintf(p, "%zd", *tsize);
+		n = sprintf(p, "%zu", *tsize);
 		p += n;
 		*p++ = '\0';
 	}
@@ -198,7 +199,7 @@ static int tftp_send_oack(int sock, size_t *blocksize, size_t *tsize,
 		strcpy(p, "wsize");
 		p += 6;
 
-		n = sprintf(p, "%zd", *wsize);
+		n = sprintf(p, "%zu", *wsize);
 		p += n;
 		*p++ = '\0';
 	}
@@ -207,7 +208,7 @@ static int tftp_send_oack(int sock, size_t *blocksize, size_t *tsize,
 		strcpy(p, "rsize");
 		p += 6;
 
-		n = sprintf(p, "%zd", *rsize);
+		n = sprintf(p, "%zu", *rsize);
 		p += n;
 		*p++ = '\0';
 	}
@@ -409,15 +410,16 @@ static void handle_wrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 
 	sock = qrtr_open(0);
 	if (sock < 0) {
-		/* XXX: error */
 		printf("[TQFTP] unable to create new qrtr socket, reject\n");
+		close(fd);
 		return;
 	}
 
 	ret = connect(sock, (struct sockaddr *)sq, sizeof(*sq));
 	if (ret < 0) {
-		/* XXX: error */
 		printf("[TQFTP] unable to connect new qrtr socket to remote\n");
+		close(sock);
+		close(fd);
 		return;
 	}
 
@@ -482,7 +484,7 @@ static int handle_reader(struct tftp_client *client)
 		return -1;
 	}
 
-	last = buf[2] << 8 | buf[3];
+	last = ((unsigned char)buf[2] << 8) | (unsigned char)buf[3];
 	// printf("[TQFTP] Got ack for %d\n", last);
 
 	for (block = last; block < last + client->wsize; block++) {
