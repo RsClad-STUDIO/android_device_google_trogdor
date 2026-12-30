@@ -65,7 +65,9 @@ struct tftp_client {
 	int sock;
 	int fd;
 
-	size_t block;
+	size_t block;       /* Absolute last ACKed DATA block. */
+	size_t last_sent;   /* Absolute highest DATA block sent. */
+	bool final_sent;
 
 	size_t blksize;
 	size_t rsize;
@@ -78,7 +80,7 @@ static struct list_head readers = LIST_INIT(readers);
 static struct list_head writers = LIST_INIT(writers);
 
 static ssize_t tftp_send_data(struct tftp_client *client,
-                              unsigned int block, size_t offset,
+                              size_t block, size_t offset,
                               size_t response_size)
 {
 	ssize_t len;
@@ -374,6 +376,10 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 				     seek_requested ? &seek : NULL);
 	} else {
 		ret = tftp_send_data(client, 1, 0, 0);
+		if (ret >= 4) {
+			client->last_sent = 1;
+			client->final_sent = (size_t)(ret - 4) < client->blksize;
+		}
 	}
 	if (ret < 0) {
 		printf("[TQFTP] failed to start RRQ transfer\n");
@@ -470,7 +476,9 @@ static void handle_wrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 static int handle_reader(struct tftp_client *client)
 {
 	struct sockaddr_qrtr sq;
-	unsigned int block;
+	size_t block;
+	size_t target;
+	size_t acked;
 	uint16_t last;
 	char buf[128];
 	socklen_t sl;
@@ -521,11 +529,28 @@ static int handle_reader(struct tftp_client *client)
 	last = ((unsigned char)buf[2] << 8) | (unsigned char)buf[3];
 	// printf("[TQFTP] Got ack for %d\n", last);
 
-	for (block = last; block < (unsigned int)last + client->wsize; block++) {
+	if (tqftp_ack_to_absolute(client->block, client->last_sent,
+				  last, &acked) < 0) {
+		printf("[TQFTP] ACK block is outside the outstanding window\n");
+		return -1;
+	}
+	client->block = acked;
+
+	/* A short DATA packet (including the zero-byte terminal packet) has
+	 * been acknowledged. No further DATA blocks belong to this transfer. */
+	if (client->final_sent && client->block >= client->last_sent)
+		return 0;
+
+	if (client->wsize > SIZE_MAX - client->block)
+		return -1;
+	target = client->block + client->wsize;
+
+	for (block = client->block + 1; block <= target; block++) {
 		size_t offset;
 		size_t response_size;
+		size_t payload_size;
 		int range = tqftp_transfer_range(client->seek, client->rsize,
-						 block, client->blksize,
+						 block - 1, client->blksize,
 						 &offset, &response_size);
 
 		if (range < 0) {
@@ -533,17 +558,28 @@ static int handle_reader(struct tftp_client *client)
 			return -1;
 		}
 		if (range == 0)
-			return 0;
+			break;
 
-		n = tftp_send_data(client, block + 1, offset, response_size);
+		n = tftp_send_data(client, block, offset, response_size);
 		if (n < 0) {
-			printf("[TQFTP] Sent block %d failed: %zd\n", block + 1, n);
+			printf("[TQFTP] Sent block %zu failed: %zd\n", block, n);
+			return -1;
+		}
+		if (n < 4) {
+			printf("[TQFTP] DATA datagram send returned an invalid length\n");
+			return -1;
+		}
+
+		payload_size = (size_t)n - 4;
+		if (block > client->last_sent)
+			client->last_sent = block;
+
+		if (payload_size < client->blksize ||
+		    (client->rsize && block >=
+		     (client->rsize + client->blksize - 1) / client->blksize)) {
+			client->final_sent = true;
 			break;
 		}
-		// printf("[TQFTP] Sent block %d of %zd\n", block + 1, n);
-		if (n == 0 || (client->rsize &&
-			       (block + 1) * client->blksize >= client->rsize))
-			break;
 	}
 
 	return 1;
