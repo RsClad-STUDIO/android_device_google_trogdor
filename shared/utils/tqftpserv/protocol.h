@@ -84,6 +84,28 @@ static inline int tqftp_ack_to_absolute(size_t last_acked, size_t last_sent,
     return 0;
 }
 
+/* Classify a WRQ DATA block using an absolute counter and 16-bit wire ID.
+ * Returns 1 for the next block, 0 for a duplicate of the last block, -1
+ * for an out-of-sequence block or absolute-counter overflow. */
+static inline int tqftp_wrq_block_sequence(size_t last_block, uint16_t wire_block,
+                                           size_t *next_block)
+{
+    if (!next_block || last_block == SIZE_MAX)
+        return -1;
+
+    if (wire_block == (uint16_t)(last_block + 1)) {
+        *next_block = last_block + 1;
+        return 1;
+    }
+
+    if (wire_block == (uint16_t)last_block) {
+        *next_block = last_block;
+        return 0;
+    }
+
+    return -1;
+}
+
 /* Determine whether a 1-based DATA block terminates this transfer. */
 static inline int tqftp_data_is_final(size_t rsize, size_t block,
                                       size_t blksize, size_t payload_size)
