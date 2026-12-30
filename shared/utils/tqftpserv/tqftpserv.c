@@ -37,6 +37,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
 #include <unistd.h>
 
 #include "list.h"
@@ -71,6 +72,22 @@ struct tftp_client {
 
 static struct list_head readers = LIST_INIT(readers);
 static struct list_head writers = LIST_INIT(writers);
+
+/* Parse a non-empty NUL-terminated field within the received packet. */
+static int packet_string(const char **cursor, const char *end,
+                         const char **value)
+{
+    const char *nul;
+
+    if (*cursor >= end)
+        return -1;
+    nul = memchr(*cursor, '\0', end - *cursor);
+    if (!nul || nul == *cursor)
+        return -1;
+    *value = *cursor;
+    *cursor = nul + 1;
+    return 0;
+}
 
 static ssize_t tftp_send_data(struct tftp_client *client,
 			      unsigned int block, size_t offset)
@@ -215,13 +232,17 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 	int ret;
 	int fd;
 
-	p = buf + 2;
+	if (len < 4) {
+        printf("[TQFTP] short RRQ packet, reject\n");
+        return;
+    }
 
-	filename = p;
-	p += strlen(p) + 1;
-
-	mode = p;
-	p += strlen(p) + 1;
+    p = buf + 2;
+    if (packet_string(&p, buf + len, &filename) < 0 ||
+        packet_string(&p, buf + len, &mode) < 0) {
+        printf("[TQFTP] malformed RRQ fields, reject\n");
+        return;
+    }
 
 	if (strcasecmp(mode, "octet")) {
 		/* XXX: error */
@@ -309,7 +330,7 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 	}
 }
 
-static void handle_wrq(const char *buf, size_t len __unused, struct sockaddr_qrtr *sq)
+static void handle_wrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 {
 	struct tftp_client *client;
 	const char *filename;
@@ -318,8 +339,19 @@ static void handle_wrq(const char *buf, size_t len __unused, struct sockaddr_qrt
 	int ret;
 	int fd;
 
-	filename = buf + 2;
-	mode = buf + 2 + strlen(filename) + 1;
+	if (len < 4) {
+        printf("[TQFTP] short WRQ packet, reject\n");
+        return;
+    }
+    {
+        const char *p = buf + 2;
+        const char *end = buf + len;
+        if (packet_string(&p, end, &filename) < 0 ||
+            packet_string(&p, end, &mode) < 0 || p != end) {
+            printf("[TQFTP] malformed WRQ fields, reject\n");
+            return;
+        }
+    }
 
 	if (strcasecmp(mode, "octet")) {
 		/* XXX: error */
@@ -450,8 +482,13 @@ static int handle_writer(struct tftp_client *client)
 	    sq.sq_port != client->sq.sq_port)
 		return -1;
 
-	opcode = buf[0] << 8 | buf[1];
-	block = buf[2] << 8 | buf[3];
+	if (len < 4) {
+        tftp_send_error(client->sock, 4, "Short DATA packet");
+        return -1;
+    }
+
+    opcode = ((unsigned char)buf[0] << 8) | (unsigned char)buf[1];
+    block = ((unsigned char)buf[2] << 8) | (unsigned char)buf[3];
 	if (opcode != OP_DATA) {
 		printf("[TQFTP] Expected DATA opcode, got %d\n", opcode);
 		tftp_send_error(client->sock, 4, "Expected DATA opcode");
