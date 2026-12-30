@@ -236,7 +236,8 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 	const char *opt;
 	struct stat sb;
 	const char *p;
-	ssize_t tsize = -1;
+	size_t tsize = 0;
+	bool tsize_requested = false;
 	size_t blksize = 512;
 	unsigned int timeoutms = 1000;
 	size_t rsize = 0;
@@ -292,6 +293,7 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 				if (tqftp_parse_uint_option(value, &parsed, 0, SSIZE_MAX) < 0)
 					return;
 				tsize = parsed;
+				tsize_requested = true;
 			} else if (!strcmp(opt, "rsize")) {
 				if (tqftp_parse_uint_option(value, &parsed, 0, 100 * 1024 * 1024) < 0)
 					return;
@@ -338,14 +340,14 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 		return;
 	}
 
-	if (tsize != -1) {
+	if (tsize_requested) {
 		if (fstat(fd, &sb) < 0 || sb.st_size < 0) {
 			printf("[TQFTP] unable to determine file size for %s\n", filename);
 			close(fd);
 			close(sock);
 			return;
 		}
-		tsize = sb.st_size;
+		tsize = (size_t)sb.st_size;
 	}
 
 	client = calloc(1, sizeof(*client));
@@ -369,7 +371,7 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 
 	if (do_oack) {
 		ret = tftp_send_oack(client->sock, &blksize,
-				     tsize != -1 ? (size_t*)&tsize : NULL,
+				     tsize_requested ? &tsize : NULL,
 				     wsize ? &wsize : NULL,
 				     &client->timeoutms,
 				     rsize ? &rsize : NULL,
@@ -506,7 +508,7 @@ static int handle_reader(struct tftp_client *client)
 		return -1;
 	}
 
-	if (len < 2 || len > sizeof(buf))
+	if (len != 4)
 		return -1;
 
 	/* Drop unsolicited messages */
@@ -551,9 +553,12 @@ static int handle_reader(struct tftp_client *client)
 	if (client->final_sent && client->block >= client->last_sent)
 		return 0;
 
-	if (client->wsize > SIZE_MAX - client->block)
+	if (client->block == SIZE_MAX ||
+	    client->wsize > SIZE_MAX - client->block)
 		return -1;
 	target = client->block + client->wsize;
+	if (target == SIZE_MAX)
+		return -1;
 
 	for (block = client->block + 1; block <= target; block++) {
 		size_t offset;
