@@ -101,9 +101,8 @@ static ssize_t tftp_send_data(struct tftp_client *client,
 	*p++ = block & 0xff;
 
 	len = pread(client->fd, p, client->blksize, (off_t)offset);
-	if (len <= 0) {
-		if (len < 0)
-			printf("[TQFTP] failed to read data\n");
+	if (len < 0) {
+		printf("[TQFTP] failed to read data\n");
 		free(buf);
 		return len;
 	}
@@ -484,7 +483,16 @@ static int handle_reader(struct tftp_client *client)
 	if (opcode == OP_ERROR) {
 		if (len < 5 || !memchr(buf + 4, '\0', len - 4))
 			return -1;
-		printf("[TQFTP] Remote returned an error: %s\n", buf + 4);
+		{
+			int error_code = ((unsigned char)buf[2] << 8) |
+					 (unsigned char)buf[3];
+
+			if (error_code == 9)
+				printf("[TQFTP] Remote reported end of transfer: %s\n", buf + 4);
+			else
+				printf("[TQFTP] Remote returned error %d: %s\n",
+				       error_code, buf + 4);
+		}
 		return -1;
 	} else if (opcode != OP_ACK || len < 4) {
 		printf("[TQFTP] Expected ACK, got %d\n", opcode);
