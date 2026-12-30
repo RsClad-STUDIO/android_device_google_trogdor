@@ -13,7 +13,7 @@ fi
 
 echo "==> Applying device/google/trogdor tree patches from diffs/..."
 
-find "$DIFFS_DIR" -type f -name "*.patch" | sort | while read -r patch_file; do
+while IFS= read -r patch_file; do
     rel_repo="$(dirname "${patch_file#$DIFFS_DIR/}")"
     target_repo="$TOP/$rel_repo"
 
@@ -32,9 +32,10 @@ find "$DIFFS_DIR" -type f -name "*.patch" | sort | while read -r patch_file; do
         git -C "$target_repo" apply --whitespace=nowarn "$patch_file"
         echo "Applied cleanly."
     else
-        echo "FAILED to apply cleanly!"
+        echo "FAILED to apply cleanly!" >&2
         git -C "$target_repo" apply --check -v "$patch_file" || true
+        exit 1
     fi
-done
+done < <(find "$DIFFS_DIR" -type f -name "*.patch" | sort)
 
 echo "==> All tree patches processed."
