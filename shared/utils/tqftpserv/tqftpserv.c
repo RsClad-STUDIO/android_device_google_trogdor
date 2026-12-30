@@ -455,7 +455,7 @@ static int handle_reader(struct tftp_client *client)
 	int ret;
 
 	sl = sizeof(sq);
-	len = recvfrom(client->sock, buf, sizeof(buf), 0, (void *)&sq, &sl);
+	len = recvfrom(client->sock, buf, sizeof(buf), MSG_TRUNC, (void *)&sq, &sl);
 	if (len < 0) {
 		ret = -errno;
 		if (ret != -ENETRESET)
@@ -463,7 +463,7 @@ static int handle_reader(struct tftp_client *client)
 		return -1;
 	}
 
-	if (len < 2)
+	if (len < 2 || len > sizeof(buf))
 		return -1;
 
 	/* Drop unsolicited messages */
@@ -514,7 +514,7 @@ static int handle_writer(struct tftp_client *client)
 	int ret;
 
 	sl = sizeof(sq);
-	len = recvfrom(client->sock, buf, sizeof(buf), 0, (void *)&sq, &sl);
+	len = recvfrom(client->sock, buf, sizeof(buf), MSG_TRUNC, (void *)&sq, &sl);
 	if (len < 0) {
 		ret = -errno;
 		if (ret != -ENETRESET)
@@ -527,8 +527,8 @@ static int handle_writer(struct tftp_client *client)
 	    sq.sq_port != client->sq.sq_port)
 		return -1;
 
-	if (len < 4) {
-        tftp_send_error(client->sock, 4, "Short DATA packet");
+	if (len < 4 || len > sizeof(buf)) {
+        tftp_send_error(client->sock, 4, "Invalid DATA packet length");
         return -1;
     }
 
