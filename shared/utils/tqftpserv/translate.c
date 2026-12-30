@@ -34,7 +34,6 @@
 #include <err.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <libgen.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -151,12 +150,21 @@ static int translate_readonly(const char *file)
 	int firmware_fd;
 	DIR *class_dir;
 	int class_fd;
+	int firmware_base_fd = -1;
 	ssize_t n;
 	int fd = -1;
 
-	class_fd = open("/sys/class/remoteproc", O_RDONLY | O_DIRECTORY);
+	class_fd = open("/sys/class/remoteproc", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
 	if (class_fd < 0) {
 		warn("failed to open remoteproc class");
+		return -1;
+	}
+
+	firmware_base_fd = open(FIRMWARE_BASE,
+				O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+	if (firmware_base_fd < 0) {
+		warn("failed to open firmware base");
+		close(class_fd);
 		return -1;
 	}
 
@@ -182,26 +190,38 @@ static int translate_readonly(const char *file)
 
 		n = read(firmware_fd, firmware_value, sizeof(firmware_value));
 		close(firmware_fd);
-		if (n < 0 || (size_t)n >= sizeof(firmware_value)) {
+		if (n < 0 || (size_t)n >= sizeof(firmware_value))
 			continue;
-		}
 		firmware_value[n] = '\0';
 
-		if (strlen(FIRMWARE_BASE) + strlen(firmware_value) + 1 +
-		    strlen(file) + 1 > sizeof(path))
+		/* sysfs may append a newline; remove it before path validation. */
+		firmware_value[strcspn(firmware_value, "\r\n")] = '\0';
+		if (!valid_relative_path(firmware_value))
 			continue;
 
-		strcpy(path, FIRMWARE_BASE);
-		strcat(path, dirname(firmware_value));
-		strcat(path, "/");
-		strcat(path, file);
+		{
+			char *slash = strrchr(firmware_value, '/');
+			int path_len;
 
-		fd = open(path, O_RDONLY);
+			if (slash) {
+				*slash = '\0';
+				if (!valid_relative_path(firmware_value))
+					continue;
+				path_len = snprintf(path, sizeof(path), "%s/%s",
+						    firmware_value, file);
+			} else {
+				path_len = snprintf(path, sizeof(path), "%s", file);
+			}
+			if (path_len < 0 || (size_t)path_len >= sizeof(path))
+				continue;
+		}
+
+		fd = openat_beneath(firmware_base_fd, path, O_RDONLY, 0);
 		if (fd >= 0)
 			break;
 
 		if (errno != ENOENT)
-			warn("failed to open %s", path);
+			warn("failed to open firmware-relative path %s", path);
 	}
 
 	closedir(class_dir);
@@ -209,6 +229,8 @@ static int translate_readonly(const char *file)
 close_class:
 	if (class_fd >= 0)
 		close(class_fd);
+	if (firmware_base_fd >= 0)
+		close(firmware_base_fd);
 
 	return fd;
 }
