@@ -76,6 +76,27 @@ static void test_transfer_ranges(void)
     assert(tqftp_transfer_range(0, 0, SIZE_MAX, 512, &offset, &response_size) < 0);
 }
 
+static void test_wrq_block_sequence(void)
+{
+    size_t next = 0;
+
+    assert(tqftp_wrq_block_sequence(0, 1, &next) == 1 && next == 1);
+    assert(tqftp_wrq_block_sequence(0, 0, &next) == 0 && next == 0);
+    assert(tqftp_wrq_block_sequence(0, 2, &next) < 0);
+
+    assert(tqftp_wrq_block_sequence(65534, 65535, &next) == 1);
+    assert(next == 65535);
+    assert(tqftp_wrq_block_sequence(65535, 0, &next) == 1);
+    assert(next == 65536);
+    assert(tqftp_wrq_block_sequence(65536, 0, &next) == 0);
+    assert(tqftp_wrq_block_sequence(65536, 1, &next) == 1);
+    assert(next == 65537);
+    assert(tqftp_wrq_block_sequence(65536, 65535, &next) < 0);
+
+    assert(tqftp_wrq_block_sequence(SIZE_MAX, 0, &next) < 0);
+    assert(tqftp_wrq_block_sequence(0, 0, NULL) < 0);
+}
+
 static void test_final_data_detection(void)
 {
     assert(tqftp_data_is_final(0, 1, 512, 512) == 0);
@@ -125,6 +146,7 @@ int main(void)
     test_transfer_ranges();
     test_ack_sequence_unwrap();
     test_final_data_detection();
+    test_wrq_block_sequence();
     test_packet_strings();
     puts("TQFTP protocol parser tests: PASS");
     return 0;
