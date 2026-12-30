@@ -78,6 +78,23 @@ static inline int tqftp_ack_to_absolute(size_t last_acked, size_t last_sent,
     return 0;
 }
 
+/* Determine whether a 1-based DATA block terminates this transfer. */
+static inline int tqftp_data_is_final(size_t rsize, size_t block,
+                                      size_t blksize, size_t payload_size)
+{
+    if (!block || !blksize || payload_size > blksize ||
+        block > SIZE_MAX / blksize)
+        return -1;
+
+    if (payload_size < blksize)
+        return 1;
+
+    if (rsize && block * blksize >= rsize)
+        return 1;
+
+    return 0;
+}
+
 /* Resolve a zero-based DATA block into a checked file offset and optional
  * final-block payload length. rsize==0 means read until EOF. */
 static inline int tqftp_transfer_range(size_t seek, size_t rsize,
