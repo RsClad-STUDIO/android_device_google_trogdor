@@ -75,6 +75,21 @@ static void test_transfer_ranges(void)
     assert(tqftp_transfer_range(0, 0, SIZE_MAX, 512, &offset, &response_size) < 0);
 }
 
+static void test_final_data_detection(void)
+{
+    assert(tqftp_data_is_final(0, 1, 512, 512) == 0);
+    assert(tqftp_data_is_final(0, 1, 512, 511) == 1);
+    assert(tqftp_data_is_final(0, 1, 512, 0) == 1);
+    assert(tqftp_data_is_final(1024, 1, 512, 512) == 0);
+    assert(tqftp_data_is_final(1024, 2, 512, 512) == 1);
+    assert(tqftp_data_is_final(1025, 3, 512, 1) == 1);
+    assert(tqftp_data_is_final(1, 1, 512, 1) == 1);
+    assert(tqftp_data_is_final(0, 0, 512, 0) < 0);
+    assert(tqftp_data_is_final(0, 1, 0, 0) < 0);
+    assert(tqftp_data_is_final(0, 1, 512, 513) < 0);
+    assert(tqftp_data_is_final(0, SIZE_MAX, 2, 2) < 0);
+}
+
 static void test_packet_strings(void)
 {
     const char packet[] = { 'f', 'i', 'l', 'e', '\0', 'o', 'c', 't', 'e', 't', '\0' };
@@ -108,6 +123,7 @@ int main(void)
     test_uint_options();
     test_transfer_ranges();
     test_ack_sequence_unwrap();
+    test_final_data_detection();
     test_packet_strings();
     puts("TQFTP protocol parser tests: PASS");
     return 0;
