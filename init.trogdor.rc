@@ -54,7 +54,8 @@ on early-boot
     chmod 755 /sys/kernel/debug
     chmod 755 /sys/kernel/debug/sync
     chown graphics graphics /sys/kernel/debug/sync/sw_sync
-    chmod 777 /sys/kernel/debug/sync/sw_sync
+    # Keep sw_sync access limited to the graphics owner/group.
+    chmod 0660 /sys/kernel/debug/sync/sw_sync
     chown graphics graphics /sys/kernel/debug/sync/info
 
     # Disable Chrome EC sleep hang watchdog (fixes 10s AP wake loop in s2idle)
