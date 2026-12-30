@@ -284,7 +284,7 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 
 			if (packet_string(&p, buf + len, &opt) < 0 ||
 			    packet_string(&p, buf + len, &value) < 0) {
-				printf("[TQFTP] malformed RRQ option, reject\\n");
+				printf("[TQFTP] malformed RRQ option, reject\n");
 				return;
 			}
 
@@ -309,7 +309,7 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 					return;
 				wsize = parsed;
 			} else {
-				printf("[TQFTP] Ignoring unknown option '%s'\\n", opt);
+				printf("[TQFTP] Ignoring unknown option '%s'\n", opt);
 			}
 		}
 	}
