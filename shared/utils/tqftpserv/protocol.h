@@ -54,6 +54,29 @@ static inline int tqftp_packet_string(const char **cursor, const char *end,
     return 0;
 }
 
+/* Resolve a 16-bit wire ACK against the small outstanding absolute window.
+ * The caller must keep outstanding blocks below one full sequence space. */
+static inline int tqftp_ack_to_absolute(size_t last_acked, size_t last_sent,
+                                        uint16_t wire_ack, size_t *absolute)
+{
+    size_t outstanding;
+    uint16_t delta;
+
+    if (!absolute || last_sent < last_acked)
+        return -1;
+
+    outstanding = last_sent - last_acked;
+    if (outstanding > UINT16_MAX)
+        return -1;
+
+    delta = (uint16_t)(wire_ack - (uint16_t)last_acked);
+    if ((size_t)delta > outstanding || last_acked > SIZE_MAX - delta)
+        return -1;
+
+    *absolute = last_acked + delta;
+    return 0;
+}
+
 /* Resolve a zero-based DATA block into a checked file offset and optional
  * final-block payload length. rsize==0 means read until EOF. */
 static inline int tqftp_transfer_range(size_t seek, size_t rsize,
