@@ -1,0 +1,21 @@
+diff --git a/thermalConfig.cpp b/thermalConfig.cpp
+--- a/thermalConfig.cpp
++++ b/thermalConfig.cpp
+@@ -193,6 +193,17 @@
+ 			},
+ 			true,
+ 		},
++		{
++			TemperatureType::SKIN,
++			{ "skin-temp-thermal" },
++			"skin",
++			{
++			[LIGHT] = 55000,
++			[MODERATE] = 58000,
++			[SHUTDOWN] = 73000,
++			},
++			true,
++		},
+ 	};
+ 
+ 	std::vector<std::string> cpu_sensors_scuba =
