@@ -1,7 +1,7 @@
 diff --git a/thermalCommon.cpp b/thermalCommon.cpp
 --- a/thermalCommon.cpp
 +++ b/thermalCommon.cpp
-@@ -199,76 +199,50 @@
+@@ -199,76 +199,62 @@
 -static int get_tzn(std::string sensor_name)
 -{
 -	DIR *tdir = NULL;
@@ -128,7 +128,19 @@ diff --git a/thermalCommon.cpp b/thermalCommon.cpp
 +	return found;
 +}
 +
-@@ -415,62 +389,60 @@
++static bool isTripHystWritable(int tzn)
++{
++	char file_name[MAX_PATH];
++	struct stat st;
++
++	snprintf(file_name, sizeof(file_name), HYST_FILE_FORMAT, tzn);
++	if (stat(file_name, &st))
++		return false;
++
++	return st.st_mode & S_IWUSR;
++}
++
+@@ -415,62 +401,60 @@
 -int ThermalCommon::initCdev()
 -{
 -	DIR *tdir = NULL;
