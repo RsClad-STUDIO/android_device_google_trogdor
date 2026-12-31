@@ -17,7 +17,7 @@ diff --git a/thermalConfig.cpp b/thermalConfig.cpp
 diff --git a/thermalCommon.cpp b/thermalCommon.cpp
 --- a/thermalCommon.cpp
 +++ b/thermalCommon.cpp
-@@ -372,11 +372,12 @@
+@@ -372,11 +372,13 @@
  int ThermalCommon::initializeCpuSensor(struct target_therm_cfg& cpu_cfg)
  {
 -	int cpu = 0;
