@@ -20,15 +20,18 @@ diff --git a/thermalCommon.cpp b/thermalCommon.cpp
 @@ -372,11 +372,12 @@
  int ThermalCommon::initializeCpuSensor(struct target_therm_cfg& cpu_cfg)
  {
+-	int cpu = 0;
+-
+-	for (;cpu < ncpus; cpu++) {
+-		if (initialize_sensor(cpu_cfg, cpu) < 0)
 +	if (ncpus > 0 && static_cast<size_t>(ncpus) != cpu_cfg.sensor_list.size()) {
 +		LOG(INFO) << "CPU count " << ncpus << " differs from configured thermal zone count "
 +			<< cpu_cfg.sensor_list.size();
 +	}
 +	for (size_t cpu = 0; cpu < cpu_cfg.sensor_list.size(); ++cpu) {
 +		if (initialize_sensor(cpu_cfg, static_cast<int>(cpu)) < 0)
--		return -1;
-+			return -1;
+ 			return -1;
  	}
  
  	return 0;
- }
+}
