@@ -65,6 +65,7 @@ struct tftp_client {
 
 	int sock;
 	int fd;
+	struct translate_write write;
 
 	size_t block;       /* Absolute last ACKed DATA block. */
 	size_t last_sent;   /* Absolute highest DATA block sent. */
@@ -365,6 +366,8 @@ static void handle_rrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 	client->sq = *sq;
 	client->sock = sock;
 	client->fd = fd;
+	client->write.dirfd = -1;
+	client->write.fd = -1;
 	client->blksize = blksize;
 	client->rsize = rsize;
 	client->wsize = wsize;
@@ -415,47 +418,36 @@ static void handle_wrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 	const char *mode;
 	int sock;
 	int ret;
-	int fd;
 
 	if (len < 4) {
-        printf("[TQFTP] short WRQ packet, reject\n");
-        return;
-    }
-    {
-        const char *p = buf + 2;
-        const char *end = buf + len;
-        if (tqftp_packet_string(&p, end, &filename) < 0 ||
-            tqftp_packet_string(&p, end, &mode) < 0 || p != end) {
-            printf("[TQFTP] malformed WRQ fields, reject\n");
-            return;
-        }
-    }
+		printf("[TQFTP] short WRQ packet, reject\n");
+		return;
+	}
+	{
+		const char *p = buf + 2;
+		const char *end = buf + len;
+		if (tqftp_packet_string(&p, end, &filename) < 0 ||
+		    tqftp_packet_string(&p, end, &mode) < 0 || p != end) {
+			printf("[TQFTP] malformed WRQ fields, reject\n");
+			return;
+		}
+	}
 
 	if (strcasecmp(mode, "octet")) {
-		/* XXX: error */
 		printf("[TQFTP] not octet, reject\n");
 		return;
 	}
 
 	printf("[TQFTP] WRQ: %s (%s)\n", filename, mode);
 
-	fd = translate_open(filename, O_WRONLY | O_CREAT);
-	if (fd < 0) {
-		/* XXX: error */
-		printf("[TQFTP] unable to open %s (%d), reject\n", filename, errno);
-		return;
-	}
-
 	sock = qrtr_open(0);
 	if (sock < 0) {
 		printf("[TQFTP] unable to create new qrtr socket, reject\n");
-		close(fd);
 		return;
 	}
 	if (sock >= FD_SETSIZE) {
 		printf("[TQFTP] QRTR socket exceeds select() descriptor limit\n");
 		close(sock);
-		close(fd);
 		return;
 	}
 
@@ -463,30 +455,36 @@ static void handle_wrq(const char *buf, size_t len, struct sockaddr_qrtr *sq)
 	if (ret < 0) {
 		printf("[TQFTP] unable to connect new qrtr socket to remote\n");
 		close(sock);
-		close(fd);
 		return;
 	}
 
 	client = calloc(1, sizeof(*client));
 	if (!client) {
 		close(sock);
-		close(fd);
 		return;
 	}
-	client->sq = *sq;
 	client->sock = sock;
-	client->fd = fd;
+	client->fd = -1;
+	client->write.dirfd = -1;
+	client->write.fd = -1;
+	client->sq = *sq;
 
-	ret = tftp_send_ack(client->sock, 0);
-	if (ret < 0) {
-		printf("[TQFTP] unable to send ack\n");
+	if (translate_write_begin(filename, &client->write) < 0) {
+		printf("[TQFTP] unable to prepare %s (%d), reject\n", filename, errno);
+		tftp_send_error(sock, 2, "unable to prepare destination");
 		close(sock);
-		close(fd);
 		free(client);
 		return;
 	}
 
-	// printf("[TQFTP] new writer added\n");
+	ret = tftp_send_ack(client->sock, 0);
+	if (ret < 0) {
+		printf("[TQFTP] unable to send initial ACK\n");
+		translate_write_abort(&client->write);
+		close(sock);
+		free(client);
+		return;
+	}
 
 	list_add(&writers, &client->node);
 }
@@ -669,7 +667,7 @@ static int handle_writer(struct tftp_client *client)
 		size_t remaining = payload;
 
 		while (remaining) {
-			ssize_t written = write(client->fd, data, remaining);
+			ssize_t written = write(client->write.fd, data, remaining);
 			if (written < 0 && errno == EINTR)
 				continue;
 			if (written <= 0) {
@@ -682,6 +680,11 @@ static int handle_writer(struct tftp_client *client)
 	}
 
 	client->block = next_block;
+	if (payload < 512 && translate_write_commit(&client->write) < 0) {
+		printf("[TQFTP] failed to publish completed WRQ: %s\n", strerror(errno));
+		tftp_send_error(client->sock, 3, "unable to commit received file");
+		return -1;
+	}
 	ret = tftp_send_ack(client->sock, block);
 	if (ret < 0) {
 		printf("[TQFTP] failed to send ACK for block %u\n", (unsigned int)block);
@@ -695,7 +698,9 @@ static void client_close_and_free(struct tftp_client *client)
 {
 	list_del(&client->node);
 	close(client->sock);
-	close(client->fd);
+	if (client->fd >= 0)
+		close(client->fd);
+	translate_write_abort(&client->write);
 	free(client);
 }
 
