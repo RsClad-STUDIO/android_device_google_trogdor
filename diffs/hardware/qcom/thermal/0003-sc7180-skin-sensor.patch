@@ -1,7 +1,7 @@
 diff --git a/thermalConfig.cpp b/thermalConfig.cpp
 --- a/thermalConfig.cpp
 +++ b/thermalConfig.cpp
-@@ -193,6 +193,17 @@
+@@ -170,7 +170,18 @@
  			},
  			true,
  		},
@@ -19,3 +19,4 @@ diff --git a/thermalConfig.cpp b/thermalConfig.cpp
  	};
  
  	std::vector<std::string> cpu_sensors_scuba =
+ 	{
