@@ -263,3 +263,83 @@ diff --git a/thermalCommon.cpp b/thermalCommon.cpp
 +	return cdev.size();
 +}
 +
+@@ -477,34 +461,45 @@
+-int ThermalCommon::read_cdev_state(struct therm_cdev& cdev)
+-{
+-	char file_name[MAX_PATH];
+-	std::string buf;
+-	int ret = 0, ct = 0;
+-	bool read_ok = false;
+-
+-	snprintf(file_name, sizeof(file_name), CDEV_CUR_STATE_PATH,
+-			cdev.cdevn);
+-	do {
+-		ret = readLineFromFile(std::string(file_name), buf);
+-		if (ret <= 0) {
+-			LOG(ERROR) << "Cdev state read error:"<< ret <<
+-				" for cdev: " << cdev.c.name;
+-			return -1;
+-		}
+-		try {
+-			cdev.c.value = std::stoi(buf, nullptr, 0);
+-			read_ok = true;
+-		}
+-		catch (std::exception &err) {
+-			LOG(ERROR) << "Cdev read stoi error:" << err.what()
+-				<< " cdev:" << cdev.c.name << " ID:"
+-				<< cdev.cdevn << " buf:" << buf <<
+-				std::endl;
+-		}
+-		ct++;
+-	} while (!read_ok && ct < RETRY_CT);
+-	LOG(DEBUG) << "cdev Name:" << cdev.c.name << ". state:" <<
+-		cdev.c.value << std::endl;
+-
+-	return cdev.c.value;
+-}
+-
++int ThermalCommon::read_cdev_state(struct therm_cdev& cdev)
++{
++	char file_name[MAX_PATH];
++	std::string buf;
++	int ret = 0, ct = 0;
++	bool read_ok = false;
++
++	cdev.c.value = -1;
++	snprintf(file_name, sizeof(file_name), CDEV_CUR_STATE_PATH,
++			cdev.cdevn);
++	do {
++		ret = readLineFromFile(std::string(file_name), buf);
++		if (ret <= 0) {
++			LOG(ERROR) << "Cdev state read error:"<< ret <<
++				" for cdev: " << cdev.c.name;
++			return -1;
++		}
++		try {
++			size_t parsed = 0;
++			const int state = std::stoi(buf, &parsed, 0);
++			if (parsed == buf.size() && state >= 0) {
++				cdev.c.value = state;
++				read_ok = true;
++			} else {
++				LOG(ERROR) << "Invalid cdev state for cdev: "
++					<< cdev.c.name << " buf:" << buf;
++			}
++		}
++		catch (std::exception &err) {
++			LOG(ERROR) << "Cdev read stoi error:" << err.what()
++				<< " cdev:" << cdev.c.name << " ID:"
++				<< cdev.cdevn << " buf:" << buf <<
++				std::endl;
++		}
++		ct++;
++	} while (!read_ok && ct < RETRY_CT);
++	if (!read_ok)
++		return -1;
++
++	LOG(DEBUG) << "cdev Name:" << cdev.c.name << ". state:" <<
++		cdev.c.value << std::endl;
++
++	return cdev.c.value;
++}
++
