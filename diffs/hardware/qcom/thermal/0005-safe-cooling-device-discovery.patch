@@ -1,0 +1,79 @@
+diff --git a/thermalCommon.cpp b/thermalCommon.cpp
+--- a/thermalCommon.cpp
++++ b/thermalCommon.cpp
+@@ -416,31 +416,20 @@
+ {
+ 	DIR *tdir = NULL;
+ 	struct dirent *tdirent = NULL;
+-	int cdevn = 0;
+ 	char name[MAX_PATH] = {0};
+-	char cwd[MAX_PATH] = {0};
+ 	int ret = 0;
+ 
+-	if (!getcwd(cwd, sizeof(cwd)))
++	tdir = opendir(THERMAL_SYSFS);
++	if (!tdir) {
++		LOG(ERROR) << "Unable to open " << THERMAL_SYSFS << std::endl;
+ 		return 0;
++	}
+ 
+-	/* Change dir to read the entries. Doesnt work otherwise */
+-	ret = chdir(THERMAL_SYSFS);
+-	if (ret) {
+-		LOG(ERROR) << "Unable to change to " << THERMAL_SYSFS << std::endl;
+-		return 0;
+-	}
+-	tdir = opendir(THERMAL_SYSFS);
+-	if (!tdir) {
+-		LOG(ERROR) << "Unable to open " << THERMAL_SYSFS << std::endl;
+-		return 0;
+-	}
+-
+ 	while ((tdirent = readdir(tdir))) {
+ 		std::string buf;
+-		struct dirent *tzdirent;
+ 		std::unordered_map<std::string, cdevType>::iterator it;
+ 		struct therm_cdev cdevInst;
++		int cdevn = -1;
+ 
+ 		if (strncmp(tdirent->d_name, CDEV_DIR_NAME,
+ 			strlen(CDEV_DIR_NAME)) != 0)
+@@ -453,24 +442,33 @@
+ 			LOG(ERROR) <<
+ 				"init_cdev: cdev type read error for cdev:" <<
+ 				tdirent->d_name << std::endl;
++			continue;
+ 		}
++
+ 		it = cdev_map.find(buf);
+ 		if (it == cdev_map.end())
+ 			continue;
+-		sscanf(tdirent->d_name, CDEV_DIR_FMT, &cdevn);
++
++		if (sscanf(tdirent->d_name, CDEV_DIR_FMT, &cdevn) != 1) {
++			LOG(ERROR) << "Invalid cooling device name: "
++				<< tdirent->d_name << std::endl;
++			continue;
++		}
++
+ 		LOG(DEBUG) << "cdev: " << it->first <<
+ 			" found at cdev number: " << cdevn << std::endl;
+ 		cdevInst.c.name = it->first;
+ 		cdevInst.c.type = it->second;
+ 		cdevInst.cdevn = cdevn;
+-		read_cdev_state(cdevInst);
++		if (read_cdev_state(cdevInst) < 0) {
++			LOG(ERROR) << "Unable to read initial state for cdev: "
++				<< cdevInst.c.name << std::endl;
++			continue;
++		}
+ 		cdev.push_back(cdevInst);
+ 	}
+ 
+ 	closedir(tdir);
+-	/* Restore current working dir */
+-	ret = chdir(cwd);
+-
+ 	return cdev.size();
+ }
+ 
