@@ -33,5 +33,4 @@ diff --git a/thermalCommon.cpp b/thermalCommon.cpp
  			return -1;
  	}
  
- 	return 0;
-}
+ 	return 0; }
