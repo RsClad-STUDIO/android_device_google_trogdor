@@ -1,29 +1,20 @@
 diff --git a/thermalCommon.cpp b/thermalCommon.cpp
 --- a/thermalCommon.cpp
 +++ b/thermalCommon.cpp
-@@ -196,31 +196,20 @@
- 	return readLineFromFile(path, out);
- }
- 
+@@ -199,76 +199,50 @@
 -static int get_tzn(std::string sensor_name)
-+static int get_tzn(const std::string& sensor_name)
- {
- 	DIR *tdir = NULL;
- 	struct dirent *tdirent = NULL;
- 	int found = -1;
+-{
+-	DIR *tdir = NULL;
+-	struct dirent *tdirent = NULL;
+-	int found = -1;
 -	int tzn = 0;
-+	int tzn = -1;
- 	char name[MAX_PATH] = {0};
+-	char name[MAX_PATH] = {0};
 -	char cwd[MAX_PATH] = {0};
 -	int ret = 0;
- 
+-
 -	if (!getcwd(cwd, sizeof(cwd)))
-+	tdir = opendir(THERMAL_SYSFS);
-+	if (!tdir) {
-+		LOG(ERROR) << "Unable to open " << THERMAL_SYSFS << std::endl;
- 		return found;
-+	}
- 
+-		return found;
+-
 -	/* Change dir to read the entries. Doesnt work otherwise */
 -	ret = chdir(THERMAL_SYSFS);
 -	if (ret) {
@@ -36,33 +27,29 @@ diff --git a/thermalCommon.cpp b/thermalCommon.cpp
 -		return found;
 -	}
 -
- 	while ((tdirent = readdir(tdir))) {
- 		std::string buf;
- 
-@@ -230,7 +219,7 @@
- 
- 		snprintf(name, MAX_PATH, "%s%s/%s", THERMAL_SYSFS,
- 				tdirent->d_name, TZ_TYPE);
+-	while ((tdirent = readdir(tdir))) {
+-		std::string buf;
+-
+-		if (strncmp(tdirent->d_name, TZ_DIR_NAME,
+-			strlen(TZ_DIR_NAME)) != 0)
+-			continue;
+-
+-		snprintf(name, MAX_PATH, "%s%s/%s", THERMAL_SYSFS,
+-				tdirent->d_name, TZ_TYPE);
 -		ret = readLineFromFile(std::string_view(name), buf);
-+		const int ret = readLineFromFile(std::string_view(name), buf);
- 		if (ret <= 0) {
- 			LOG(ERROR) <<
- 				"get_tzn: sensor name read error for tz:" <<
-@@ -239,44 +228,29 @@
- 		}
- 		if (!strncmp(buf.c_str(), sensor_name.c_str(),
- 					sensor_name.length())) {
+-		if (ret <= 0) {
+-			LOG(ERROR) <<
+-				"get_tzn: sensor name read error for tz:" <<
+-				tdirent->d_name << std::endl;
+-			continue;
+-		}
+-		if (!strncmp(buf.c_str(), sensor_name.c_str(),
+-					sensor_name.length())) {
 -			found = 1;
-+			if (sscanf(tdirent->d_name, TZ_DIR_FMT, &tzn) == 1) {
-+				found = tzn;
-+			} else {
-+				LOG(ERROR) << "Invalid thermal zone name: "
-+					<< tdirent->d_name << std::endl;
-+			}
- 			break;
- 		}
- 	}
- 
+-			break;
+-		}
+-	}
+-
 -	if (found == 1) {
 -		sscanf(tdirent->d_name, TZ_DIR_FMT, &tzn);
 -		LOG(DEBUG) << "Sensor: " << sensor_name <<
@@ -72,24 +59,18 @@ diff --git a/thermalCommon.cpp b/thermalCommon.cpp
 -		found  = -1;
 -	}
 -
- 	closedir(tdir);
+-	closedir(tdir);
 -	/* Restore current working dir */
 -	ret = chdir(cwd);
-+	if (found < 0)
-+		LOG(WARNING) << "Thermal zone not found for sensor: "
-+			<< sensor_name << std::endl;
- 
- 	return found;
- }
- 
+-
+-	return found;
+-}
+-
 -static bool isTripHystWritable(int tzn)
-+int ThermalCommon::initialize_sensor(struct target_therm_cfg& cfg, int sens_idx)
- {
+-{
 -	char file_name[MAX_PATH];
 -	struct stat st;
-+	struct therm_sensor sensor;
-+	int idx = 0;
- 
+-
 -	snprintf(file_name, sizeof(file_name), HYST_FILE_FORMAT, tzn);
 -	if (stat(file_name, &st))
 -		return false;
@@ -97,30 +78,69 @@ diff --git a/thermalCommon.cpp b/thermalCommon.cpp
 -	return st.st_mode & S_IWUSR;
 -}
 -
--int ThermalCommon::initialize_sensor(struct target_therm_cfg& cfg, int sens_idx)
--{
--	struct therm_sensor sensor;
--	int idx = 0;
--
- 	if (!cfg.virtual_sensor_flag) {
- 		sensor.tzn = get_tzn(cfg.sensor_list[sens_idx]);
- 		if (sensor.tzn < 0) {
-@@ -416,31 +390,20 @@
- {
- 	DIR *tdir = NULL;
- 	struct dirent *tdirent = NULL;
--	int cdevn = 0;
- 	char name[MAX_PATH] = {0};
--	char cwd[MAX_PATH] = {0};
- 	int ret = 0;
- 
--	if (!getcwd(cwd, sizeof(cwd)))
++static int get_tzn(const std::string& sensor_name)
++{
++	DIR *tdir = NULL;
++	struct dirent *tdirent = NULL;
++	int found = -1;
++	int tzn = -1;
++	char name[MAX_PATH] = {0};
++
 +	tdir = opendir(THERMAL_SYSFS);
 +	if (!tdir) {
 +		LOG(ERROR) << "Unable to open " << THERMAL_SYSFS << std::endl;
- 		return 0;
++		return found;
 +	}
- 
++
++	while ((tdirent = readdir(tdir))) {
++		std::string buf;
++
++		if (strncmp(tdirent->d_name, TZ_DIR_NAME,
++			strlen(TZ_DIR_NAME)) != 0)
++			continue;
++
++		snprintf(name, MAX_PATH, "%s%s/%s", THERMAL_SYSFS,
++				tdirent->d_name, TZ_TYPE);
++		const int ret = readLineFromFile(std::string_view(name), buf);
++		if (ret <= 0) {
++			LOG(ERROR) <<
++				"get_tzn: sensor name read error for tz:" <<
++				tdirent->d_name << std::endl;
++			continue;
++		}
++		if (!strncmp(buf.c_str(), sensor_name.c_str(),
++					sensor_name.length())) {
++			if (sscanf(tdirent->d_name, TZ_DIR_FMT, &tzn) == 1) {
++				found = tzn;
++			} else {
++				LOG(ERROR) << "Invalid thermal zone name: "
++					<< tdirent->d_name << std::endl;
++			}
++			break;
++		}
++	}
++
++	closedir(tdir);
++	if (found < 0)
++		LOG(WARNING) << "Thermal zone not found for sensor: "
++			<< sensor_name << std::endl;
++
++	return found;
++}
++
+@@ -415,62 +389,60 @@
+-int ThermalCommon::initCdev()
+-{
+-	DIR *tdir = NULL;
+-	struct dirent *tdirent = NULL;
+-	int cdevn = 0;
+-	char name[MAX_PATH] = {0};
+-	char cwd[MAX_PATH] = {0};
+-	int ret = 0;
+-
+-	if (!getcwd(cwd, sizeof(cwd)))
+-		return 0;
+-
 -	/* Change dir to read the entries. Doesnt work otherwise */
 -	ret = chdir(THERMAL_SYSFS);
 -	if (ret) {
@@ -133,26 +153,80 @@ diff --git a/thermalCommon.cpp b/thermalCommon.cpp
 -		return 0;
 -	}
 -
- 	while ((tdirent = readdir(tdir))) {
- 		std::string buf;
+-	while ((tdirent = readdir(tdir))) {
+-		std::string buf;
 -		struct dirent *tzdirent;
- 		std::unordered_map<std::string, cdevType>::iterator it;
- 		struct therm_cdev cdevInst;
-+		int cdevn = -1;
- 
- 		if (strncmp(tdirent->d_name, CDEV_DIR_NAME,
- 			strlen(CDEV_DIR_NAME)) != 0)
-@@ -453,24 +416,33 @@
- 			LOG(ERROR) <<
- 				"init_cdev: cdev type read error for cdev:" <<
- 				tdirent->d_name << std::endl;
-+			continue;
- 		}
-+
- 		it = cdev_map.find(buf);
- 		if (it == cdev_map.end())
- 			continue;
+-		std::unordered_map<std::string, cdevType>::iterator it;
+-		struct therm_cdev cdevInst;
+-
+-		if (strncmp(tdirent->d_name, CDEV_DIR_NAME,
+-			strlen(CDEV_DIR_NAME)) != 0)
+-			continue;
+-
+-		snprintf(name, MAX_PATH, "%s%s/%s", THERMAL_SYSFS,
+-				tdirent->d_name, TZ_TYPE);
+-		ret = readLineFromFile(std::string_view(name), buf);
+-		if (ret <= 0) {
+-			LOG(ERROR) <<
+-				"init_cdev: cdev type read error for cdev:" <<
+-				tdirent->d_name << std::endl;
+-		}
+-		it = cdev_map.find(buf);
+-		if (it == cdev_map.end())
+-			continue;
 -		sscanf(tdirent->d_name, CDEV_DIR_FMT, &cdevn);
+-		LOG(DEBUG) << "cdev: " << it->first <<
+-			" found at cdev number: " << cdevn << std::endl;
+-		cdevInst.c.name = it->first;
+-		cdevInst.c.type = it->second;
+-		cdevInst.cdevn = cdevn;
+-		read_cdev_state(cdevInst);
+-		cdev.push_back(cdevInst);
+-	}
+-
+-	closedir(tdir);
+-	/* Restore current working dir */
+-	ret = chdir(cwd);
+-
+-	return cdev.size();
+-}
+-
++int ThermalCommon::initCdev()
++{
++	DIR *tdir = NULL;
++	struct dirent *tdirent = NULL;
++	char name[MAX_PATH] = {0};
++	int ret = 0;
++
++	tdir = opendir(THERMAL_SYSFS);
++	if (!tdir) {
++		LOG(ERROR) << "Unable to open " << THERMAL_SYSFS << std::endl;
++		return 0;
++	}
++
++	while ((tdirent = readdir(tdir))) {
++		std::string buf;
++		std::unordered_map<std::string, cdevType>::iterator it;
++		struct therm_cdev cdevInst;
++		int cdevn = -1;
++
++		if (strncmp(tdirent->d_name, CDEV_DIR_NAME,
++			strlen(CDEV_DIR_NAME)) != 0)
++			continue;
++
++		snprintf(name, MAX_PATH, "%s%s/%s", THERMAL_SYSFS,
++				tdirent->d_name, TZ_TYPE);
++		ret = readLineFromFile(std::string_view(name), buf);
++		if (ret <= 0) {
++			LOG(ERROR) <<
++				"init_cdev: cdev type read error for cdev:" <<
++				tdirent->d_name << std::endl;
++			continue;
++		}
++
++		it = cdev_map.find(buf);
++		if (it == cdev_map.end())
++			continue;
 +
 +		if (sscanf(tdirent->d_name, CDEV_DIR_FMT, &cdevn) != 1) {
 +			LOG(ERROR) << "Invalid cooling device name: "
@@ -160,24 +234,20 @@ diff --git a/thermalCommon.cpp b/thermalCommon.cpp
 +			continue;
 +		}
 +
- 		LOG(DEBUG) << "cdev: " << it->first <<
- 			" found at cdev number: " << cdevn << std::endl;
- 		cdevInst.c.name = it->first;
- 		cdevInst.c.type = it->second;
- 		cdevInst.cdevn = cdevn;
--		read_cdev_state(cdevInst);
++		LOG(DEBUG) << "cdev: " << it->first <<
++			" found at cdev number: " << cdevn << std::endl;
++		cdevInst.c.name = it->first;
++		cdevInst.c.type = it->second;
++		cdevInst.cdevn = cdevn;
 +		if (read_cdev_state(cdevInst) < 0) {
 +			LOG(ERROR) << "Unable to read initial state for cdev: "
 +				<< cdevInst.c.name << std::endl;
 +			continue;
 +		}
- 		cdev.push_back(cdevInst);
- 	}
- 
- 	closedir(tdir);
--	/* Restore current working dir */
--	ret = chdir(cwd);
--
- 	return cdev.size();
- }
- 
++		cdev.push_back(cdevInst);
++	}
++
++	closedir(tdir);
++	return cdev.size();
++}
++
