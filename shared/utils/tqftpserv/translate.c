@@ -42,6 +42,10 @@
 
 #include "translate.h"
 
+#ifndef NAME_MAX
+#define NAME_MAX 255
+#endif
+
 #define READONLY_PATH	"/readonly/firmware/image/"
 #define READWRITE_PATH	"/readwrite/"
 
@@ -242,19 +246,31 @@ close_class:
  *
  * Return: opened fd on success, -1 otherwise
  */
+static const char *translate_tmp_path(void)
+{
+#ifndef ANDROID
+	const char *override = getenv("TQFTPSERV_TMP");
+
+	if (override && *override)
+		return override;
+#endif
+	return TQFTPSERV_TMP;
+}
+
 static int translate_readwrite(const char *file, int flags)
 {
+	const char *tmp_path = translate_tmp_path();
 	int base;
 	int ret;
 	int fd;
 
-	ret = mkdir(TQFTPSERV_TMP, 0700);
+	ret = mkdir(tmp_path, 0700);
 	if (ret < 0 && errno != EEXIST) {
 		warn("failed to create temporary tqftpserv directory");
 		return -1;
 	}
 
-	base = open(TQFTPSERV_TMP, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+	base = open(tmp_path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
 	if (base < 0) {
 		warn("failed top open temporary tqftpserv directory");
 		return -1;
@@ -266,6 +282,170 @@ static int translate_readwrite(const char *file, int flags)
 		warn("failed to open %s", file);
 
 	return fd;
+}
+
+
+/*
+ * Open the parent directory of a validated relative path without following
+ * symlinks. The final component is copied into basename.
+ */
+static int open_parent_beneath(int base, const char *path,
+                               char basename[NAME_MAX + 1])
+{
+	char *copy;
+	char *slash;
+	const char *name;
+	int dir;
+
+	if (!valid_relative_path(path)) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	copy = strdup(path);
+	if (!copy)
+		return -1;
+
+	slash = strrchr(copy, '/');
+	if (slash) {
+		*slash = '\0';
+		name = slash + 1;
+		dir = openat_beneath(base, copy,
+				     O_RDONLY | O_DIRECTORY, 0);
+	} else {
+		name = copy;
+		dir = dup(base);
+	}
+
+	if (strlen(name) > NAME_MAX) {
+		free(copy);
+		errno = ENAMETOOLONG;
+		if (dir >= 0)
+			close(dir);
+		return -1;
+	}
+	if (dir >= 0)
+		strcpy(basename, name);
+	free(copy);
+	return dir;
+}
+
+int translate_write_begin(const char *path, struct translate_write *write)
+{
+	static unsigned int sequence;
+	const char *relative;
+	const char *tmp_path;
+	char temp_name[NAME_MAX + 1];
+	int base = -1;
+	int dir = -1;
+	int fd = -1;
+	int ret;
+	unsigned int attempts;
+
+	if (!path || !write ||
+	    strncmp(path, READWRITE_PATH, strlen(READWRITE_PATH))) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	memset(write, 0, sizeof(*write));
+	write->dirfd = -1;
+	write->fd = -1;
+	relative = path + strlen(READWRITE_PATH);
+	if (!valid_relative_path(relative)) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	tmp_path = translate_tmp_path();
+	ret = mkdir(tmp_path, 0700);
+	if (ret < 0 && errno != EEXIST)
+		return -1;
+
+	base = open(tmp_path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+	if (base < 0)
+		return -1;
+
+	dir = open_parent_beneath(base, relative, write->target_name);
+	close(base);
+	if (dir < 0)
+		return -1;
+
+	for (attempts = 0; attempts < 128; attempts++) {
+		int n = snprintf(temp_name, sizeof(temp_name),
+				".tqftpserv.%ld.%u.tmp",
+				(long)getpid(), ++sequence);
+
+		if (n < 0 || (size_t)n >= sizeof(temp_name)) {
+			errno = ENAMETOOLONG;
+			break;
+		}
+		fd = openat(dir, temp_name,
+			   O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
+			   0600);
+		if (fd >= 0)
+			break;
+		if (errno != EEXIST)
+			break;
+	}
+
+	if (fd < 0) {
+		close(dir);
+		return -1;
+	}
+
+	write->dirfd = dir;
+	write->fd = fd;
+	strcpy(write->temp_name, temp_name);
+	return 0;
+}
+
+int translate_write_commit(struct translate_write *write)
+{
+	int ret;
+
+	if (!write || write->dirfd < 0 || write->fd < 0 ||
+	    !write->temp_name[0] || !write->target_name[0]) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	if (fsync(write->fd) < 0)
+		return -1;
+
+	ret = close(write->fd);
+	write->fd = -1;
+	if (ret < 0)
+		return -1;
+
+	if (renameat(write->dirfd, write->temp_name,
+		     write->dirfd, write->target_name) < 0)
+		return -1;
+
+	write->temp_name[0] = '\0';
+	if (fsync(write->dirfd) < 0)
+		warn("failed to sync TQFTP destination directory after publish");
+	close(write->dirfd);
+	write->dirfd = -1;
+	return 0;
+}
+
+void translate_write_abort(struct translate_write *write)
+{
+	if (!write)
+		return;
+	if (write->fd >= 0) {
+		close(write->fd);
+		write->fd = -1;
+	}
+	if (write->dirfd >= 0) {
+		if (write->temp_name[0])
+			unlinkat(write->dirfd, write->temp_name, 0);
+		close(write->dirfd);
+		write->dirfd = -1;
+	}
+	write->temp_name[0] = '\0';
+	write->target_name[0] = '\0';
 }
 
 /**
