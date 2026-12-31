@@ -1,0 +1,104 @@
+diff --git a/thermalConfig.cpp b/thermalConfig.cpp
+--- a/thermalConfig.cpp
++++ b/thermalConfig.cpp
+@@ -45,6 +45,29 @@
+ namespace thermal {
+ 	constexpr std::string_view hwPlatformPath("/sys/devices/soc0/hw_platform");
+ 	constexpr std::string_view socIDPath("/sys/devices/soc0/soc_id");
++
++	static bool parseSocId(const std::string& value, int& socId)
++	{
++		std::string idValue = value;
++		int base = 0;
++		if (idValue.compare(0, 7, "jep106:") == 0) {
++			const auto separator = idValue.rfind(':');
++			if (separator == std::string::npos || separator + 1 >= idValue.size())
++				return false;
++			idValue = idValue.substr(separator + 1);
++			base = 16;
++		}
++		try {
++			size_t parsed = 0;
++			const int parsedId = std::stoi(idValue, &parsed, base);
++			if (parsed != idValue.size() || parsedId <= 0)
++				return false;
++			socId = parsedId;
++			return true;
++		} catch (const std::exception&) {
++			return false;
++		}
++	}
+ 
+ 	std::vector<std::string> cpu_sensors_bengal =
+ 	{
+@@ -5165,7 +5188,8 @@
+ 		{734, ravelin_common}, //Clarence QMB
+ 		{774, ravelin_common}, //Clarence Industrial IOT
+ 		{773, ravelin_common}, //Clarence Industrial IOT without modem
+-		{425, sensor_cfg_sc7180}, //SC7180
++		{425, sensor_cfg_sc7180}, //SC7180
++		{495, sensor_cfg_sc7180}, //SC7180P (SMCCC JEP106 SoC ID 0x01ef)
+ 	};
+ 
+ 	const std::unordered_map<int, std::vector<struct target_therm_cfg>>
+@@ -5289,7 +5313,8 @@
+ 		{380, "talosAU"},
+ 		{549, "anorak"},
+ 		{649, "anorakp"},
+-		{425, "sc7180"}, //No battery/BCL thermal zones in SC7180 DTS
++		{425, "sc7180"}, //No battery/BCL thermal zones in SC7180 DTS
++		{495, "sc7180p"}, //No battery/BCL thermal zones in SC7180P DTS
+ 	};
+ 
+ 	const std::unordered_multimap<int, std::pair<std::string,
+@@ -5348,7 +5373,8 @@
+ 		std::string hwPlatform;
+ 		int ct = 0;
+ 		bool read_ok = false;
+-		limitp = 0;
++		limitp = 0;
++		soc_id = -1;
+ 
+ 		do {
+ 			if (cmnInst.readFromFile(socIDPath, soc_val) <= 0) {
+@@ -5356,19 +5382,14 @@
+ 				return;
+ 			}
+ 
+-			try {
+-				soc_id = std::stoi(soc_val, nullptr, 0);
+-				read_ok = true;
+-			}
+-			catch (std::exception &err) {
+-				LOG(ERROR) <<"soc id stoi err:" << err.what()
+-					<< " buf:" << soc_val;
+-			}
+-
+-			if (cmnInst.readFromFile(hwPlatformPath, hwPlatform) <= 0) {
+-				LOG(ERROR) <<"hw Platform fetch error";
+-				continue;
+-			}
++			read_ok = parseSocId(soc_val, soc_id);
++			if (!read_ok)
++				LOG(ERROR) << "Unable to parse SoC ID: " << soc_val;
++
++			if (cmnInst.readFromFile(hwPlatformPath, hwPlatform) <= 0) {
++				hwPlatform.clear();
++				LOG(WARNING) << "hw Platform unavailable; using SoC-only configuration";
++			}
+ 
+ 			try {
+ 				if (!hwPlatform.empty())
+diff --git a/thermalCommon.cpp b/thermalCommon.cpp
+--- a/thermalCommon.cpp
++++ b/thermalCommon.cpp
+@@ -102,7 +102,8 @@
+ 	{"thermal-pause-20", cdevType::CPU},
+ 	{"thermal-pause-40", cdevType::CPU},
+ 	{"thermal-pause-80", cdevType::CPU},
+-	{"thermal-devfreq-0", cdevType::GPU},
++	{"thermal-devfreq-0", cdevType::GPU},
++	{"devfreq-5000000.gpu", cdevType::GPU},
+ 	{"devfreq-3d00000.qcom,kgsl-3d0", cdevType::GPU},
+ 	{"kgsl", cdevType::GPU},
+ 	{"gpu", cdevType::GPU},
