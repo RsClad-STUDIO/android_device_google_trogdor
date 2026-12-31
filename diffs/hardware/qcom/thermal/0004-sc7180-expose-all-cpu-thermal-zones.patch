@@ -1,7 +1,7 @@
 diff --git a/thermalConfig.cpp b/thermalConfig.cpp
 --- a/thermalConfig.cpp
 +++ b/thermalConfig.cpp
-@@ -130,9 +130,11 @@
+@@ -130,10 +130,12 @@
  	std::vector<std::string> cpu_sensors_sc7180 = {
  		"cpu0-thermal",
  		"cpu1-thermal",
@@ -17,7 +17,7 @@ diff --git a/thermalConfig.cpp b/thermalConfig.cpp
 diff --git a/thermalCommon.cpp b/thermalCommon.cpp
 --- a/thermalCommon.cpp
 +++ b/thermalCommon.cpp
-@@ -372,10 +372,9 @@
+@@ -372,11 +372,9 @@
  int ThermalCommon::initializeCpuSensor(struct target_therm_cfg& cpu_cfg)
  {
 -	int cpu = 0;
