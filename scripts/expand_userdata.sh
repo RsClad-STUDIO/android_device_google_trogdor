@@ -70,7 +70,11 @@ if [ -n "$USERDATA_DEV" ] && [ -b "$USERDATA_DEV" ]; then
             ;;
     esac
 
-    if [ -z "$DISK" ]; then
+    if [ -n "$DISK" ]; then
+        META_DISK_REAL=$(readlink -f "$DISK" 2>/dev/null || true)
+        USERDATA_DISK_REAL=$(readlink -f "$FALLBACK_DISK" 2>/dev/null || true)
+        [ -n "$META_DISK_REAL" ] && [ "$META_DISK_REAL" = "$USERDATA_DISK_REAL" ] || fail "Metadata and userdata resolve to different parent disks"
+    else
         DISK="$FALLBACK_DISK"
         PART="$FALLBACK_PART"
     fi
@@ -186,7 +190,7 @@ fi
 log "Resizing $FS_TYPE filesystem on $USERDATA_DEV..."
 case "$FS_TYPE" in
     f2fs)
-        /system/bin/resize.f2fs "$USERDATA_DEV"
+        echo y | /system/bin/resize.f2fs "$USERDATA_DEV"
         ;;
     ext4)
         /system/bin/resize2fs "$USERDATA_DEV"
