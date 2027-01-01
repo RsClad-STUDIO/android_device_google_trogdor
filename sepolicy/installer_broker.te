@@ -29,5 +29,15 @@ allow installer_broker installer_worker_socket:unix_stream_socket getopt;
 
 # The broker may persist only its private operation journal under /metadata.
 type installer_broker_data_file, file_type;
+
+# The worker persists only its own PREPARE reservation journal.
+type installer_worker_data_file, file_type;
+allow installer_worker metadata_file:dir search;
+allow installer_worker installer_worker_data_file:dir {
+    add_name create getattr open read remove_name search write
+};
+allow installer_worker installer_worker_data_file:file {
+    create getattr open read rename setattr unlink write
+};
 allow installer_broker installer_broker_data_file:dir { add_name create getattr open read remove_name search write };
 allow installer_broker installer_broker_data_file:file { create getattr open read rename setattr unlink write };
