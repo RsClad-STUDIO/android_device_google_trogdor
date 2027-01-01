@@ -22,7 +22,7 @@ static int parse_int(const char *arg, int *value)
 
     errno = 0;
     parsed = strtol(arg, &end, 10);
-    if (errno || end == arg || *end != '\\0' || parsed <= 0 || parsed > INT_MAX)
+    if (errno || end == arg || *end != '\0' || parsed <= 0 || parsed > INT_MAX)
         return -1;
 
     *value = (int)parsed;
@@ -36,7 +36,7 @@ static int parse_offset(const char *arg, long long *value, int allow_zero)
 
     errno = 0;
     parsed = strtoll(arg, &end, 10);
-    if (errno || end == arg || *end != '\\0' || parsed < 0 ||
+    if (errno || end == arg || *end != '\0' || parsed < 0 ||
         (!allow_zero && parsed == 0))
         return -1;
 
@@ -53,20 +53,20 @@ int main(int argc, char **argv)
     struct stat st;
 
     if (argc != 5) {
-        fprintf(stderr, "Usage: %s <disk_dev> <part_num> <start_bytes> <length_bytes>\\n", argv[0]);
+        fprintf(stderr, "Usage: %s <disk_dev> <part_num> <start_bytes> <length_bytes>\n", argv[0]);
         return 1;
     }
 
     if (parse_int(argv[2], &part_num) ||
         parse_offset(argv[3], &start, 1) ||
         parse_offset(argv[4], &length, 0)) {
-        fprintf(stderr, "Invalid numeric arguments: part_num=%s, start=%s, length=%s\\n",
+        fprintf(stderr, "Invalid numeric arguments: part_num=%s, start=%s, length=%s\n",
                 argv[2], argv[3], argv[4]);
         return 1;
     }
 
     if (start > LLONG_MAX - length || start % 512 || length % 512) {
-        fprintf(stderr, "Invalid partition byte range: start=%lld, length=%lld\\n",
+        fprintf(stderr, "Invalid partition byte range: start=%lld, length=%lld\n",
                 start, length);
         return 1;
     }
@@ -78,7 +78,7 @@ int main(int argc, char **argv)
     }
 
     if (fstat(fd, &st) < 0 || !S_ISBLK(st.st_mode)) {
-        fprintf(stderr, "Target is not a block device: %s\\n", argv[1]);
+        fprintf(stderr, "Target is not a block device: %s\n", argv[1]);
         close(fd);
         return 1;
     }
