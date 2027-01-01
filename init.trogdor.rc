@@ -131,10 +131,9 @@ service wpa_supplicant /vendor/bin/hw/wpa_supplicant \
     oneshot
     user root
 
-service expand_userdata /system/bin/sh /vendor/bin/expand_userdata.sh
+service expand_userdata /vendor/bin/expand_userdata_launcher
     class core
     user root
     group root system
     oneshot
-    seclabel u:r:init:s0
 
