@@ -12,4 +12,9 @@
             <instance>external/0</instance>
         </interface>
     </hal>
+    <hal format="aidl">
+        <name>android.hardware.thermal</name>
+        <version>3</version>
+        <fqname>IThermal/default</fqname>
+    </hal>
 </manifest>
