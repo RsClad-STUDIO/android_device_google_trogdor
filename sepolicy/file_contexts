@@ -100,7 +100,7 @@
 # Userdata expansion runs in a restricted service domain. Only the BLKPG helper
 # receives CAP_SYS_ADMIN; its block-device access remains pending the final
 # image's merged device-node labels.
-/vendor/bin/expand_userdata_launcher u:object_r:expand_userdata_exec:s0
-/vendor/bin/expand_userdata.sh u:object_r:expand_userdata_script:s0
-/vendor/bin/gpt_backup_verify u:object_r:expand_userdata_verify_exec:s0
-/vendor/bin/blkpg_resize u:object_r:userdata_gpt_exec:s0
+/system_ext/bin/expand_userdata_launcher u:object_r:expand_userdata_exec:s0
+/system_ext/bin/expand_userdata.sh u:object_r:expand_userdata_script:s0
+/system_ext/bin/gpt_backup_verify u:object_r:expand_userdata_verify_exec:s0
+/system_ext/bin/blkpg_resize u:object_r:userdata_gpt_exec:s0
