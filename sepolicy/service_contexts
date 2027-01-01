@@ -4,3 +4,5 @@ android.hardware.security.sharedsecret.ISharedSecret/gatekeeper u:object_r:hal_g
 # external camera provider
 android.hardware.camera.provider.ICameraProvider/external/0 u:object_r:hal_camera_service:s0
 
+# Private system_ext USB installer broker
+com.yajatkumar.androidinstaller.ipc.IInstallerService/default u:object_r:installer_broker_service:s0
