@@ -18,6 +18,14 @@ cc_binary {
     name: "blkpg_resize",
     system_ext_specific: true,
     srcs: ["blkpg_resize.c"],
+    shared_libs: ["libcutils"],
+}
+
+cc_binary {
+    name: "userdata_gptd",
+    system_ext_specific: true,
+    srcs: ["userdata_gptd.cpp"],
+    shared_libs: ["libcutils"],
 }
 
 cc_binary {
