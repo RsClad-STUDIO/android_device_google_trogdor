@@ -318,7 +318,7 @@ TARGET_PRODUCT_PROP := $(DEVICE_PATH)/product.prop
 # VINTF Manifest
 DEVICE_MANIFEST_FILE := $(DEVICE_PATH)/manifest.xml
 
-# VINTF Kernel Requirements (permit 6.18 kernel on Android 16)
+# Check kernel VINTF requirements against the running kernel in VTS, not during OTA.
 PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := false
 PRODUCT_SHIPPING_API_LEVEL := 36
 TARGET_HARDWARE := trogdor
