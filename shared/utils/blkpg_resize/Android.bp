@@ -10,18 +10,18 @@ package {
 
 cc_binary {
     name: "expand_userdata_launcher",
-    vendor: true,
+    system_ext_specific: true,
     srcs: ["expand_userdata_launcher.c"],
 }
 
 cc_binary {
     name: "blkpg_resize",
-    vendor: true,
+    system_ext_specific: true,
     srcs: ["blkpg_resize.c"],
 }
 
 cc_binary {
     name: "gpt_backup_verify",
-    vendor: true,
+    system_ext_specific: true,
     srcs: ["gpt_backup_verify.c"],
 }
