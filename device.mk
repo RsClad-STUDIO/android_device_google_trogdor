@@ -62,13 +62,20 @@ PRODUCT_SOONG_NAMESPACES += \
 include $(DEVICE_PATH)/shared/utils/dlkm_loader/device.mk
 PRODUCT_COPY_FILES += \
     $(DEVICE_PATH)/shared/utils/dlkm_loader/dlkm_loader.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/dlkm_loader.rc \
-    $(DEVICE_PATH)/scripts/expand_userdata.sh:$(TARGET_COPY_OUT_VENDOR)/bin/expand_userdata.sh \
-    $(DEVICE_PATH)/scripts/install_to_emmc.sh:$(TARGET_COPY_OUT_VENDOR)/bin/install_to_emmc.sh
+    $(DEVICE_PATH)/scripts/expand_userdata.sh:$(TARGET_COPY_OUT_VENDOR)/bin/expand_userdata.sh
 
+# The destructive internal-storage installer is isolated to the USB installer product.
 PRODUCT_PACKAGES += \
     blkpg_resize \
-    gpt_backup_verify \
-    InstallAndroid
+    gpt_backup_verify
+
+ifeq ($(PRODUCT_TROGDOR_INSTALLER),true)
+PRODUCT_COPY_FILES += \
+    $(DEVICE_PATH)/scripts/install_to_emmc.sh:$(TARGET_COPY_OUT_VENDOR)/bin/install_to_emmc.sh \
+    $(DEVICE_PATH)/init.trogdor.installer.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.trogdor.installer.rc
+
+PRODUCT_PACKAGES += InstallAndroid
+endif
 
 # IDC
 PRODUCT_COPY_FILES += \
