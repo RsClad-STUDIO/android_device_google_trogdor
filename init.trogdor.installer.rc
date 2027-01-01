@@ -1,0 +1,13 @@
+# This init fragment is installed only in the dedicated USB installer product.
+# The daily-use product intentionally has no property-triggered disk writer.
+
+on property:vendor.installer.action=start
+    start install_to_emmc
+
+service install_to_emmc /system/bin/sh /vendor/bin/install_to_emmc.sh
+    class late_start
+    user root
+    group root system
+    disabled
+    oneshot
+    seclabel u:r:init:s0
