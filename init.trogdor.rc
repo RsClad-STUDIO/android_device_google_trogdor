@@ -94,6 +94,7 @@ on zygote-start
 on property:sys.boot_completed=1 && property:ro.debuggable=1
     chmod 0755 /sys/kernel/debug/tracing
 
+on property:sys.boot_completed=1
     # update cpuset now that processors are up
     # Foreground gets all cores so mediaswcodec can utilize both Big cores (6 and 7)
     write /dev/cpuset/foreground/cpus 0-7
