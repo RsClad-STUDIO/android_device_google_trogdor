@@ -68,6 +68,7 @@ PRODUCT_COPY_FILES += \
 PRODUCT_PACKAGES += \
     expand_userdata_launcher \
     blkpg_resize \
+    userdata_gptd \
     gpt_backup_verify
 
 ifeq ($(PRODUCT_TROGDOR_INSTALLER),true)
