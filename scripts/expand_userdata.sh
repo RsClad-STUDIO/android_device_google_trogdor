@@ -142,6 +142,24 @@ esac
 [ -x "$RESIZE_TOOL" ] || fail "Required filesystem resize tool is unavailable: $RESIZE_TOOL"
 log "Detected userdata filesystem: $FS_TYPE"
 
+# A successful expansion is recorded on the persistent metadata partition.
+# Match the partition identity and geometry so a replaced/resized disk is not
+# incorrectly treated as already processed.
+PART_INFO=$(/system/bin/sgdisk --info="$PART" "$DISK" 2>/dev/null) || fail "Unable to read userdata GPT entry"
+PARTUUID=$(echo "$PART_INFO" | grep -i "Partition unique GUID" | awk '{print $NF}')
+[ -n "$PARTUUID" ] || fail "Unable to read userdata PARTUUID"
+
+MARKER="/metadata/expand_userdata.done"
+EXPECTED_MARKER="v1|$PARTUUID|$CURR_PART_SECTORS|$TOTAL_DISK_SECTORS|$START_SECTOR|$FS_TYPE"
+if [ -f "$MARKER" ]; then
+    CURRENT_MARKER=$(cat "$MARKER" 2>/dev/null || true)
+    if [ "$CURRENT_MARKER" = "$EXPECTED_MARKER" ]; then
+        log "Expansion already completed for this userdata partition and geometry; skipping."
+        exit 0
+    fi
+    log "Completion marker does not match current disk geometry; revalidating and continuing."
+fi
+
 # Check whether the partition already reaches the end of the disk.
 TARGET_MIN_SECTORS=$(( TOTAL_DISK_SECTORS - START_SECTOR - 8192 ))
 [ "$TARGET_MIN_SECTORS" -gt 0 ] || fail "Disk is too small for the current userdata start sector"
@@ -231,5 +249,28 @@ case "$FS_TYPE" in
         ;;
 esac
 
-log "Userdata expansion completed successfully at $(date)."
+# Record completion only after the filesystem resize succeeded and the
+# kernel reports the expected final partition geometry. A failed or
+# interrupted expansion must be retried on the next boot.
+FINAL_PART_SECTORS=$(cat "/sys/class/block/\${USERDATA_NAME}/size" 2>/dev/null || true)
+FINAL_TOTAL_SECTORS=$(cat "/sys/class/block/\${DISK_NAME}/size" 2>/dev/null || true)
+case "$FINAL_PART_SECTORS:$FINAL_TOTAL_SECTORS" in
+    *[!0-9:]*|::*|:*|*:*)
+        fail "Invalid final partition geometry: userdata=$FINAL_PART_SECTORS disk=$FINAL_TOTAL_SECTORS"
+        ;;
+esac
+[ "$FINAL_PART_SECTORS" -ge "$TARGET_MIN_SECTORS" ] || fail "Final userdata partition remains undersized"
+[ "$FINAL_TOTAL_SECTORS" = "$TOTAL_DISK_SECTORS" ] || fail "Disk geometry changed during expansion"
+
+FINAL_MARKER="v1|$PARTUUID|$FINAL_PART_SECTORS|$FINAL_TOTAL_SECTORS|$START_SECTOR|$FS_TYPE"
+MARKER_TMP="\${MARKER}.tmp.$"
+[ ! -e "$MARKER_TMP" ] || fail "Temporary completion marker already exists: $MARKER_TMP"
+umask 077
+printf '%s\n' "$FINAL_MARKER" > "$MARKER_TMP" || fail "Unable to write completion marker"
+[ -x /system/bin/fsync ] || fail "fsync is unavailable; cannot guarantee completion marker durability"
+/system/bin/fsync "$MARKER_TMP" /metadata || fail "Unable to flush completion marker"
+mv "$MARKER_TMP" "$MARKER" || fail "Unable to atomically publish completion marker"
+/system/bin/fsync /metadata || fail "Unable to flush metadata directory after publishing completion marker"
+
+log "Userdata expansion completed successfully at $(date); completion marker saved."
 exit 0
