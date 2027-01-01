@@ -1,0 +1,8 @@
+# Dedicated domain for the installer Binder broker. It has no disk access.
+type installer_broker, domain;
+type installer_broker_exec, exec_type, system_file_type, file_type;
+type installer_broker_service, service_manager_type;
+
+init_daemon_domain(installer_broker)
+binder_use(installer_broker)
+add_service(installer_broker, installer_broker_service)
