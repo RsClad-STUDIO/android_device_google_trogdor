@@ -67,6 +67,7 @@ PRODUCT_COPY_FILES += \
 
 PRODUCT_PACKAGES += \
     blkpg_resize \
+    gpt_backup_verify \
     InstallAndroid
 
 # IDC
