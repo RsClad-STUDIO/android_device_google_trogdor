@@ -157,24 +157,17 @@ static int validate_internal_userdata_disk(int disk_fd)
     struct stat disk_stat;
     struct stat metadata_stat;
     struct stat userdata_stat;
-    int metadata_fd = -1;
-    int userdata_fd = -1;
     int userdata_partition = 0;
-    int valid = 0;
 
     if (fstat(disk_fd, &disk_stat) < 0 || !S_ISBLK(disk_stat.st_mode))
         return 0;
 
-    metadata_fd = open("/dev/block/by-name/metadata", O_RDONLY | O_CLOEXEC);
-    userdata_fd = open("/dev/block/by-name/userdata", O_RDONLY | O_CLOEXEC);
-    if (metadata_fd < 0 || userdata_fd < 0)
-        goto out;
-
-    if (fstat(metadata_fd, &metadata_stat) < 0 ||
-        fstat(userdata_fd, &userdata_stat) < 0 ||
+    /* stat() follows the stable by-name links without opening partition nodes. */
+    if (stat("/dev/block/by-name/metadata", &metadata_stat) < 0 ||
+        stat("/dev/block/by-name/userdata", &userdata_stat) < 0 ||
         !S_ISBLK(metadata_stat.st_mode) ||
         !S_ISBLK(userdata_stat.st_mode))
-        goto out;
+        return 0;
 
     if (get_partition_number(userdata_stat.st_rdev, &userdata_partition) != 0 ||
         userdata_partition != 5)
@@ -184,14 +177,7 @@ static int validate_internal_userdata_disk(int disk_fd)
         !is_child_of_disk(disk_stat.st_rdev, userdata_stat.st_rdev))
         goto out;
 
-    valid = 1;
-
-out:
-    if (metadata_fd >= 0)
-        close(metadata_fd);
-    if (userdata_fd >= 0)
-        close(userdata_fd);
-    return valid;
+    return 1;
 }
 
 int main(int argc, char **argv)
