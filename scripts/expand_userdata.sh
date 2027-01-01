@@ -223,7 +223,7 @@ if [ "$CURR_PART_SECTORS" -lt "$TARGET_MIN_SECTORS" ]; then
     # filesystem resize against a stale kernel partition geometry.
     [ -x /system_ext/bin/blkpg_resize ] || fail "blkpg_resize is unavailable; kernel partition geometry cannot be updated"
     log "Calling blkpg_resize $DISK $PART $START_BYTES $LENGTH_BYTES..."
-    /system_ext/bin/blkpg_resize "$DISK" "$PART" "$START_BYTES" "$LENGTH_BYTES"
+    /system_ext/bin/blkpg_resize "$START_BYTES" "$LENGTH_BYTES"
 
     sleep 0.5
     LIVE_PART_SECTORS=$(cat "/sys/class/block/${USERDATA_NAME}/size" 2>/dev/null || true)
