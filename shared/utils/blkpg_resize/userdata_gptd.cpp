@@ -72,22 +72,10 @@ bool ParseU64(const std::string& text, uint64_t* value) {
 
 bool IsWholeDiskName(const std::string& name) {
     if (name.empty() || name.find('/') != std::string::npos) return false;
-    if (name.compare(0, 6, "mmcblk") == 0) {
-        const std::string digits = name.substr(6);
-        return !digits.empty() && digits.size() <= 2 &&
-               digits.find_first_not_of("0123456789") == std::string::npos;
-    }
-    if (name.compare(0, 4, "nvme") == 0) {
-        size_t pos = 4;
-        const size_t controller = pos;
-        while (pos < name.size() && name[pos] >= '0' && name[pos] <= '9') ++pos;
-        if (pos == controller || pos >= name.size() || name[pos++] != 'n') return false;
-        const size_t ns = pos;
-        while (pos < name.size() && name[pos] >= '0' && name[pos] <= '9') ++pos;
-        return pos == name.size() && pos > ns;
-    }
-    return name.size() == 3 && name.compare(0, 2, "sd") == 0 &&
-           name[2] >= 'a' && name[2] <= 'z';
+    if (name.compare(0, 6, "mmcblk") != 0) return false;
+    const std::string digits = name.substr(6);
+    return !digits.empty() && digits.size() <= 2 &&
+           digits.find_first_not_of("0123456789") == std::string::npos;
 }
 
 bool SysfsPath(dev_t device, std::string* result) {
