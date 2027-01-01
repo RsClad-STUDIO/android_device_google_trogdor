@@ -1,5 +1,6 @@
 # Dedicated domain for the installer Binder broker. It has no disk access.
 type installer_broker, domain;
+typeattribute installer_broker coredomain;
 type installer_broker_exec, exec_type, system_file_type, file_type;
 type installer_broker_service, service_manager_type;
 
@@ -9,6 +10,7 @@ add_service(installer_broker, installer_broker_service)
 
 # The init-managed worker is a separate, unprivileged IPC endpoint in this stage.
 type installer_worker, domain;
+typeattribute installer_worker coredomain;
 type installer_worker_exec, exec_type, system_file_type, file_type;
 type installer_worker_socket, file_type;
 
