@@ -14,6 +14,10 @@ service install_to_emmc /system/bin/sh /vendor/bin/install_to_emmc.sh
 
 # The worker runs as the unprivileged system UID in its own SELinux domain.
 # Its socket accepts only the broker domain; disk operations are not enabled.
+on post-fs-data
+    mkdir /metadata/installer_broker 0700 system system
+    restorecon_recursive /metadata/installer_broker
+
 service installer_worker /system_ext/bin/installer_worker
     class late_start
     user system
