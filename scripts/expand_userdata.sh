@@ -160,7 +160,9 @@ if [ "$CURR_PART_SECTORS" -lt "$TARGET_MIN_SECTORS" ]; then
     /system/bin/sgdisk --backup="$GPT_BACKUP" "$DISK" || fail "Unable to save original GPT backup; refusing to modify partition table"
     [ -s "$GPT_BACKUP" ] || fail "GPT backup file is missing or empty; refusing to modify partition table"
     /vendor/bin/gpt_backup_verify "$GPT_BACKUP" || fail "GPT backup integrity verification failed; refusing to modify partition table"
-    log "Original GPT backup verified ($(wc -c < "$GPT_BACKUP") bytes)"
+    [ -x /system/bin/fsync ] || fail "fsync is unavailable; cannot guarantee GPT backup durability"
+    /system/bin/fsync "$GPT_BACKUP" /metadata || fail "Unable to flush GPT backup file and metadata directory"
+    log "Original GPT backup verified and synced ($(wc -c < "$GPT_BACKUP") bytes)"
 
     # 2. Relocate secondary GPT header to the physical end of the disk.
     log "Running sgdisk --move-second-header $DISK..."
