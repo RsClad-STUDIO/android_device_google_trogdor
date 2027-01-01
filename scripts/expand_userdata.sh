@@ -156,9 +156,14 @@ if [ "$CURR_PART_SECTORS" -lt "$TARGET_MIN_SECTORS" ]; then
         --change-name="${PART}:userdata" \
         "$DISK"
 
-    # 5. Verify the new GPT geometry before informing the kernel.
+    # 5. Verify the GPT structure and preserve the original partition identity.
+    /system/bin/sgdisk --verify "$DISK" || fail "Updated GPT verification failed"
     PART_INFO=$(/system/bin/sgdisk --info="$PART" "$DISK" 2>/dev/null) || fail "Unable to verify updated userdata GPT entry"
+    UPDATED_START_SECTOR=$(echo "$PART_INFO" | grep -i "First sector" | awk '{print $3}')
+    UPDATED_PARTUUID=$(echo "$PART_INFO" | grep -i "Partition unique GUID" | awk '{print $NF}')
     END_SECTOR=$(echo "$PART_INFO" | grep -i "Last sector" | awk '{print $3}')
+    [ "$UPDATED_START_SECTOR" = "$START_SECTOR" ] || fail "Userdata start sector changed: expected=$START_SECTOR actual=$UPDATED_START_SECTOR"
+    [ "$UPDATED_PARTUUID" = "$PARTUUID" ] || fail "Userdata PARTUUID changed: expected=$PARTUUID actual=$UPDATED_PARTUUID"
     case "$END_SECTOR" in
         ''|*[!0-9]*) fail "Invalid userdata GPT end sector: $END_SECTOR" ;;
     esac
