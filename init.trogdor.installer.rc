@@ -11,3 +11,11 @@ service install_to_emmc /system/bin/sh /vendor/bin/install_to_emmc.sh
     disabled
     oneshot
     seclabel u:r:init:s0
+
+# The worker runs as the unprivileged system UID in its own SELinux domain.
+# Its socket accepts only the broker domain; disk operations are not enabled.
+service installer_worker /system_ext/bin/installer_worker
+    class late_start
+    user system
+    group system
+    socket installer_worker stream+listen 0600 system system u:object_r:installer_worker_socket:s0
