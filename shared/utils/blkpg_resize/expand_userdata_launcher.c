@@ -12,7 +12,7 @@ int main(void)
 {
     char *const args[] = {
         "/system/bin/sh",
-        "/vendor/bin/expand_userdata.sh",
+        "/system_ext/bin/expand_userdata.sh",
         NULL,
     };
 
