@@ -103,6 +103,11 @@
 /system_ext/bin/expand_userdata_launcher u:object_r:expand_userdata_exec:s0
 /system_ext/bin/expand_userdata.sh u:object_r:expand_userdata_script:s0
 /system_ext/bin/gpt_backup_verify u:object_r:expand_userdata_verify_exec:s0
-/system_ext/bin/blkpg_resize u:object_r:system_file:s0
+/system_ext/bin/blkpg_resize u:object_r:expand_userdata_client_exec:s0
 /system_ext/bin/userdata_gptd u:object_r:userdata_gpt_exec:s0
 /dev/socket/userdata_gpt u:object_r:userdata_gpt_socket:s0
+/system/bin/sgdisk u:object_r:expand_userdata_tool_exec:s0
+/system/bin/blkid u:object_r:expand_userdata_tool_exec:s0
+/system/bin/resize.f2fs u:object_r:expand_userdata_tool_exec:s0
+/system/bin/resize2fs u:object_r:expand_userdata_tool_exec:s0
+/system/bin/fsync u:object_r:expand_userdata_tool_exec:s0
