@@ -86,13 +86,13 @@ include hardware/google/pixel/power-libperfmgr/aidl/device.mk
 PRODUCT_COPY_FILES += \
     $(DEVICE_PATH)/powerhint.json:$(TARGET_COPY_OUT_VENDOR)/etc/powerhint.json
 
-# Power statistics and Health AIDL HALs.
-# The generic QTI Thermal HAL is intentionally not packaged: its current
-# implementation requires a numeric Qualcomm soc_id and hw_platform sysfs
-# node, while SC7180 on this device exposes neither. It also has no SC7180
-# sensor map. Keep kernel thermal-zone protection enabled until a
-# device-specific framework Thermal HAL is implemented.
+# Thermal, Power statistics, and Health AIDL HALs.
+# The SC7180-specific Thermal HAL is read-only: kernel thermal trips and
+# cooling maps remain responsible for actual thermal mitigation. The generic
+# QTI HAL is not used because its Lito sensor map and sysfs assumptions do not
+# match this SC7180 device.
 PRODUCT_PACKAGES += \
+    android.hardware.thermal-service.trogdor \
     android.hardware.power.stats-service.example \
     android.hardware.health-service.example
 
@@ -121,6 +121,7 @@ PRODUCT_COPY_FILES += \
 PRODUCT_COPY_FILES += \
     $(DEVICE_PATH)/init.trogdor.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.trogdor.rc \
     $(DEVICE_PATH)/init.trogdor.usb.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.trogdor.usb.rc \
+    $(DEVICE_PATH)/thermal/init.trogdor.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.thermal-trogdor.rc \
     $(DEVICE_PATH)/ueventd.trogdor.rc:$(TARGET_COPY_OUT_VENDOR)/etc/ueventd.rc \
     frameworks/base/data/keyboards/Generic.kl:$(TARGET_COPY_OUT_VENDOR)/usr/keylayout/trogdor.kl
 
