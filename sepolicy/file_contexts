@@ -91,3 +91,5 @@
 
 # Installer-only system_ext Binder broker
 /system_ext/bin/installer_broker u:object_r:installer_broker_exec:s0
+/system_ext/bin/installer_worker u:object_r:installer_worker_exec:s0
+/dev/socket/installer_worker u:object_r:installer_worker_socket:s0
