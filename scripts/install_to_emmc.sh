@@ -162,6 +162,22 @@ while read -r MOUNT_SOURCE _; do
     fi
 done < /proc/mounts
 
+# Active swap devices also make a target disk unsafe to repartition.
+while read -r SWAP_SOURCE _; do
+    case "$SWAP_SOURCE" in
+        Filename) continue ;;
+        /dev/*) ;;
+        *) continue ;;
+    esac
+    SWAP_REAL=$(readlink -f "$SWAP_SOURCE" 2>/dev/null || true)
+    [ -n "$SWAP_REAL" ] && [ -b "$SWAP_REAL" ] || continue
+    SWAP_NAME=$(basename "$SWAP_REAL")
+    if block_depends_on_target "$SWAP_NAME"; then
+        log_msg "[-] ERROR: Target disk is backing active swap ($SWAP_SOURCE). Refusing to overwrite it."
+        exit 1
+    fi
+done < /proc/swaps
+
 TOTAL_SECTORS=$(cat "/sys/class/block/${DST_NAME}/size" 2>/dev/null || true)
 case "$TOTAL_SECTORS" in
     ''|*[!0-9]*)
