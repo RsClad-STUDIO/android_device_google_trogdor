@@ -1,0 +1,18 @@
+cc_binary {
+    name: "android.hardware.thermal-service.trogdor",
+    relative_install_path: "hw",
+    vendor: true,
+    cpp_std: "c++17",
+    static_libs: [
+        "android.hardware.thermal-V3-ndk",
+        "libbase",
+    ],
+    shared_libs: [
+        "libbinder_ndk",
+        "liblog",
+    ],
+    srcs: [
+        "main.cpp",
+        "Thermal.cpp",
+    ],
+}
