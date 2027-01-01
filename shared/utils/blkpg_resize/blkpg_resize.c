@@ -171,11 +171,11 @@ static int validate_internal_userdata_disk(int disk_fd)
 
     if (get_partition_number(userdata_stat.st_rdev, &userdata_partition) != 0 ||
         userdata_partition != 5)
-        goto out;
+        return 0;
 
     if (!is_child_of_disk(disk_stat.st_rdev, metadata_stat.st_rdev) ||
         !is_child_of_disk(disk_stat.st_rdev, userdata_stat.st_rdev))
-        goto out;
+        return 0;
 
     return 1;
 }
