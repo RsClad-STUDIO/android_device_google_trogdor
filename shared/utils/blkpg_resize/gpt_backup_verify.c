@@ -39,6 +39,76 @@ static uint32_t crc32_ieee(const uint8_t *data, size_t length) {
     return ~crc;
 }
 
+struct partition_range {
+    uint64_t first;
+    uint64_t last;
+};
+
+static int compare_ranges(const void *left, const void *right) {
+    const struct partition_range *a = left;
+    const struct partition_range *b = right;
+    if (a->first < b->first) return -1;
+    if (a->first > b->first) return 1;
+    if (a->last < b->last) return -1;
+    if (a->last > b->last) return 1;
+    return 0;
+}
+
+static int guid_is_zero(const uint8_t *guid) {
+    static const uint8_t zero[16] = {0};
+    return memcmp(guid, zero, sizeof(zero)) == 0;
+}
+
+static int validate_partition_entries(const uint8_t *entries, uint32_t count,
+                                      uint32_t entry_size, uint64_t first_usable,
+                                      uint64_t last_usable) {
+    struct partition_range *ranges;
+    uint32_t used = 0;
+
+    ranges = calloc(count, sizeof(*ranges));
+    if (ranges == NULL) {
+        fprintf(stderr, "Cannot allocate partition range validation buffer\\n");
+        return 0;
+    }
+
+    for (uint32_t i = 0; i < count; ++i) {
+        const uint8_t *entry = entries + (size_t)i * entry_size;
+        if (guid_is_zero(entry)) {
+            for (uint32_t j = 0; j < entry_size; ++j) {
+                if (entry[j] != 0) {
+                    fprintf(stderr, "Unused GPT entry %" PRIu32 " contains data\\n", i + 1);
+                    free(ranges);
+                    return 0;
+                }
+            }
+            continue;
+        }
+
+        const uint64_t first = read_le64(entry + 32);
+        const uint64_t last = read_le64(entry + 40);
+        if (guid_is_zero(entry + 16) || first < first_usable ||
+            first > last || last > last_usable) {
+            fprintf(stderr, "GPT entry %" PRIu32 " has invalid GUID or LBA range\\n", i + 1);
+            free(ranges);
+            return 0;
+        }
+        ranges[used].first = first;
+        ranges[used].last = last;
+        ++used;
+    }
+
+    qsort(ranges, used, sizeof(*ranges), compare_ranges);
+    for (uint32_t i = 1; i < used; ++i) {
+        if (ranges[i].first <= ranges[i - 1].last) {
+            fprintf(stderr, "GPT partition entries overlap\\n");
+            free(ranges);
+            return 0;
+        }
+    }
+    free(ranges);
+    return 1;
+}
+
 static int read_exact(FILE *file, uint64_t offset, void *buffer, size_t length) {
     if (offset > (uint64_t)INT64_MAX || fseeko(file, (off_t)offset, SEEK_SET) != 0) {
         return 0;
@@ -179,6 +249,10 @@ int main(int argc, char **argv) {
     }
     if (crc32_ieee(entries, (size_t)entries_bytes) != p_crc) {
         fprintf(stderr, "GPT partition array CRC mismatch\n");
+        goto done;
+    }
+
+    if (!validate_partition_entries(entries, p_count, p_size, p_first, p_last)) {
         goto done;
     }
 
