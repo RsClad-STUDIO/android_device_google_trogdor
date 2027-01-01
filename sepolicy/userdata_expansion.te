@@ -9,17 +9,20 @@ type expand_userdata_client_exec, exec_type, system_file_type, file_type;
 
 init_daemon_domain(expand_userdata)
 
-# The launcher starts the fixed vendor shell script in this domain.
+# The launcher starts the fixed system_ext shell script in this domain.
 allow expand_userdata shell_exec:file { getattr open read execute map execute_no_trans };
 allow expand_userdata expand_userdata_script:file { getattr open read };
 allow expand_userdata expand_userdata_verify_exec:file { getattr open read execute map execute_no_trans };
 allow expand_userdata toolbox_exec:file { getattr open read execute map execute_no_trans };
+allow expand_userdata toolbox_exec:lnk_file { getattr read };
 allow expand_userdata expand_userdata_tool_exec:file {
     getattr open read execute map execute_no_trans
 };
 allow expand_userdata expand_userdata_client_exec:file {
     getattr open read execute map execute_no_trans
 };
+allow expand_userdata expand_userdata_client_exec:lnk_file { getattr read };
+allow expand_userdata expand_userdata_tool_exec:lnk_file { getattr read };
 
 # The daemon accepts only a fixed RESIZE request from expand_userdata, resolves
 # the active userdata parent itself, and never invokes a shell or arbitrary tools.
