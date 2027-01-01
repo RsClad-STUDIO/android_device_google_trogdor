@@ -112,10 +112,11 @@ bool ReadInt(const std::string& path, int64_t* value) {
     return true;
 }
 
-std::string FindThermalZone(const std::string& zone_type) {
+std::map<std::string, std::string> FindThermalZones() {
+    std::map<std::string, std::string> zones;
     DIR* dir = opendir(kThermalRoot);
     if (dir == nullptr) {
-        return {};
+        return zones;
     }
 
     std::vector<std::string> entries;
@@ -129,16 +130,17 @@ std::string FindThermalZone(const std::string& zone_type) {
     std::sort(entries.begin(), entries.end());
 
     for (const auto& entry : entries) {
-        const std::string path = std::string(kThermalRoot) + "/" + entry + "/type";
+        const std::string zone = std::string(kThermalRoot) + "/" + entry;
         std::string type;
-        if (ReadString(path, &type) && type == zone_type) {
-            return std::string(kThermalRoot) + "/" + entry;
+        if (ReadString(zone + "/type", &type)) {
+            zones.emplace(type, zone);
         }
     }
-    return {};
+    return zones;
 }
 
-bool ReadSensorValue(const SensorConfig& sensor, float* value) {
+bool ReadSensorValue(const SensorConfig& sensor,
+                     const std::map<std::string, std::string>& zones, float* value) {
     if (sensor.type == TemperatureType::BATTERY) {
         int64_t raw = 0;
         if (!ReadInt("/sys/class/power_supply/battery/temp", &raw)) {
@@ -149,13 +151,13 @@ bool ReadSensorValue(const SensorConfig& sensor, float* value) {
         return true;
     }
 
-    const std::string zone = FindThermalZone(sensor.zone);
-    if (zone.empty()) {
+    const auto zone = zones.find(sensor.zone);
+    if (zone == zones.end()) {
         return false;
     }
 
     int64_t raw = 0;
-    if (!ReadInt(zone + "/temp", &raw)) {
+    if (!ReadInt(zone->second + "/temp", &raw)) {
         return false;
     }
     // Linux thermal-zone temperatures are reported in millidegrees Celsius.
@@ -163,9 +165,10 @@ bool ReadSensorValue(const SensorConfig& sensor, float* value) {
     return true;
 }
 
-Temperature MakeTemperature(const SensorConfig& sensor) {
+Temperature MakeTemperature(const SensorConfig& sensor,
+                            const std::map<std::string, std::string>& zones) {
     float value = NaN();
-    ReadSensorValue(sensor, &value);
+    ReadSensorValue(sensor, zones, &value);
 
     ThrottlingSeverity status = ThrottlingSeverity::NONE;
     if (std::isfinite(value)) {
@@ -194,10 +197,11 @@ TemperatureThreshold MakeThreshold(const SensorConfig& sensor) {
     };
 }
 
-std::string FindCoolingDevice(const std::string& device_type) {
+std::map<std::string, std::string> FindCoolingDevices() {
+    std::map<std::string, std::string> devices;
     DIR* dir = opendir(kThermalRoot);
     if (dir == nullptr) {
-        return {};
+        return devices;
     }
 
     std::vector<std::string> entries;
@@ -211,21 +215,22 @@ std::string FindCoolingDevice(const std::string& device_type) {
     std::sort(entries.begin(), entries.end());
 
     for (const auto& entry : entries) {
-        const std::string path = std::string(kThermalRoot) + "/" + entry + "/type";
+        const std::string device = std::string(kThermalRoot) + "/" + entry;
         std::string type;
-        if (ReadString(path, &type) && type == device_type) {
-            return std::string(kThermalRoot) + "/" + entry;
+        if (ReadString(device + "/type", &type)) {
+            devices.emplace(type, device);
         }
     }
-    return {};
+    return devices;
 }
 
-CoolingDevice MakeCoolingDevice(const CoolingConfig& config) {
+CoolingDevice MakeCoolingDevice(const CoolingConfig& config,
+                                const std::map<std::string, std::string>& devices) {
     long value = 0;
-    const std::string path = FindCoolingDevice(config.name);
-    if (!path.empty()) {
+    const auto path = devices.find(config.name);
+    if (path != devices.end()) {
         int64_t state = 0;
-        if (ReadInt(path + "/cur_state", &state) && state >= 0) {
+        if (ReadInt(path->second + "/cur_state", &state) && state >= 0) {
             value = static_cast<long>(state);
         }
     }
@@ -263,8 +268,9 @@ Thermal::~Thermal() {
 
 ndk::ScopedAStatus Thermal::getCoolingDevices(std::vector<CoolingDevice>* out_devices) {
     out_devices->clear();
+    const auto devices = FindCoolingDevices();
     for (const auto& config : CoolingDevices()) {
-        out_devices->push_back(MakeCoolingDevice(config));
+        out_devices->push_back(MakeCoolingDevice(config, devices));
     }
     return ndk::ScopedAStatus::ok();
 }
@@ -281,8 +287,9 @@ ndk::ScopedAStatus Thermal::getCoolingDevicesWithType(
 
 ndk::ScopedAStatus Thermal::getTemperatures(std::vector<Temperature>* out_temperatures) {
     out_temperatures->clear();
+    const auto zones = FindThermalZones();
     for (const auto& sensor : Sensors()) {
-        out_temperatures->push_back(MakeTemperature(sensor));
+        out_temperatures->push_back(MakeTemperature(sensor, zones));
     }
     return ndk::ScopedAStatus::ok();
 }
