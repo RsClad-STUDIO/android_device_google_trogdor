@@ -12,6 +12,8 @@
 #include <android-base/strings.h>
 
 #include <algorithm>
+#include <chrono>
+#include <iterator>
 #include <array>
 #include <cerrno>
 #include <cmath>
@@ -248,7 +250,9 @@ bool InterfacesEqual(const std::shared_ptr<::ndk::ICInterface>& left,
 
 }  // namespace
 
-Thermal::Thermal() : poll_thread_(&Thermal::pollLoop, this) {}
+Thermal::Thermal() {
+    poll_thread_ = std::thread(&Thermal::pollLoop, this);
+}
 
 Thermal::~Thermal() {
     running_.store(false);
