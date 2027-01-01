@@ -12,6 +12,7 @@ set -eu
 META_MOUNT_LINE=$(awk '$2 == "/metadata" { print; exit }' /proc/mounts)
 [ -n "$META_MOUNT_LINE" ] || exit 1
 META_DEV=$(echo "$META_MOUNT_LINE" | awk '{print $1}')
+META_DEV=$(readlink -f "$META_DEV" 2>/dev/null || true)
 META_OPTS=$(echo "$META_MOUNT_LINE" | awk '{print $4}')
 [ -b "$META_DEV" ] || exit 1
 case ",$META_OPTS," in
@@ -87,8 +88,7 @@ if [ -n "$USERDATA_DEV" ] && [ -b "$USERDATA_DEV" ]; then
         USERDATA_DISK_REAL=$(readlink -f "$FALLBACK_DISK" 2>/dev/null || true)
         [ -n "$META_DISK_REAL" ] && [ "$META_DISK_REAL" = "$USERDATA_DISK_REAL" ] || fail "Metadata and userdata resolve to different parent disks"
     else
-        DISK="$FALLBACK_DISK"
-        PART="$FALLBACK_PART"
+        fail "Unable to derive the metadata parent disk safely from $META_DEV"
     fi
 fi
 
