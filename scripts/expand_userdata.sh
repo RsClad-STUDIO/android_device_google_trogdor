@@ -143,10 +143,12 @@ if [ "$CURR_PART_SECTORS" -lt "$TARGET_MIN_SECTORS" ]; then
     GPT_BACKUP="/metadata/expand_userdata_gpt_$(date +%Y%m%d_%H%M%S).bin"
     [ ! -e "$GPT_BACKUP" ] || fail "GPT backup path already exists: $GPT_BACKUP"
     umask 077
+    [ -x /vendor/bin/gpt_backup_verify ] || fail "gpt_backup_verify is unavailable; refusing to modify partition table"
     log "Saving original GPT to $GPT_BACKUP..."
     /system/bin/sgdisk --backup="$GPT_BACKUP" "$DISK" || fail "Unable to save original GPT backup; refusing to modify partition table"
     [ -s "$GPT_BACKUP" ] || fail "GPT backup file is missing or empty; refusing to modify partition table"
-    log "Original GPT backup saved ($(wc -c < "$GPT_BACKUP") bytes)"
+    /vendor/bin/gpt_backup_verify "$GPT_BACKUP" || fail "GPT backup integrity verification failed; refusing to modify partition table"
+    log "Original GPT backup verified ($(wc -c < "$GPT_BACKUP") bytes)"
 
     # 2. Relocate secondary GPT header to the physical end of the disk.
     log "Running sgdisk --move-second-header $DISK..."
