@@ -1,0 +1,178 @@
+#define _POSIX_C_SOURCE 200809L
+#define _FILE_OFFSET_BITS 64
+#include <errno.h>
+#include <inttypes.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
+
+#define SECTOR_SIZE 512U
+#define BACKUP_HEADER_OFFSET 512U
+#define SECONDARY_HEADER_OFFSET 1024U
+#define PARTITION_ARRAY_OFFSET 1536U
+#define GPT_HEADER_MIN_SIZE 92U
+#define GPT_HEADER_MAX_SIZE SECTOR_SIZE
+#define MAX_PARTITION_ARRAY_SIZE (16U * 1024U * 1024U)
+
+static uint32_t read_le32(const uint8_t *p) {
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+           ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static uint64_t read_le64(const uint8_t *p) {
+    return (uint64_t)read_le32(p) | ((uint64_t)read_le32(p + 4) << 32);
+}
+
+static uint32_t crc32_ieee(const uint8_t *data, size_t length) {
+    uint32_t crc = UINT32_C(0xffffffff);
+    for (size_t i = 0; i < length; ++i) {
+        crc ^= data[i];
+        for (unsigned bit = 0; bit < 8; ++bit) {
+            const uint32_t mask = (uint32_t)-(int32_t)(crc & 1U);
+            crc = (crc >> 1) ^ (UINT32_C(0xedb88320) & mask);
+        }
+    }
+    return ~crc;
+}
+
+static int read_exact(FILE *file, uint64_t offset, void *buffer, size_t length) {
+    if (offset > (uint64_t)INT64_MAX || fseeko(file, (off_t)offset, SEEK_SET) != 0) {
+        return 0;
+    }
+    return fread(buffer, 1, length, file) == length;
+}
+
+static int validate_header(const uint8_t *header, const char *label,
+                           uint64_t *current_lba, uint64_t *backup_lba,
+                           uint64_t *first_usable, uint64_t *last_usable,
+                           uint32_t *entry_count, uint32_t *entry_size,
+                           uint32_t *entries_crc) {
+    uint8_t copy[GPT_HEADER_MAX_SIZE];
+    const uint32_t revision = read_le32(header + 8);
+    const uint32_t header_size = read_le32(header + 12);
+    const uint32_t stored_crc = read_le32(header + 16);
+
+    if (memcmp(header, "EFI PART", 8) != 0) {
+        fprintf(stderr, "%s GPT signature is invalid\n", label);
+        return 0;
+    }
+    if (revision != UINT32_C(0x00010000) || read_le32(header + 20) != 0) {
+        fprintf(stderr, "%s GPT revision or reserved field is invalid\n", label);
+        return 0;
+    }
+    if (header_size < GPT_HEADER_MIN_SIZE || header_size > GPT_HEADER_MAX_SIZE) {
+        fprintf(stderr, "%s GPT header size is invalid: %" PRIu32 "\n", label, header_size);
+        return 0;
+    }
+    memcpy(copy, header, header_size);
+    memset(copy + 16, 0, 4);
+    if (crc32_ieee(copy, header_size) != stored_crc) {
+        fprintf(stderr, "%s GPT header CRC mismatch\n", label);
+        return 0;
+    }
+
+    *current_lba = read_le64(header + 24);
+    *backup_lba = read_le64(header + 32);
+    *first_usable = read_le64(header + 40);
+    *last_usable = read_le64(header + 48);
+    *entry_count = read_le32(header + 80);
+    *entry_size = read_le32(header + 84);
+    *entries_crc = read_le32(header + 88);
+    return 1;
+}
+
+int main(int argc, char **argv) {
+    FILE *file;
+    struct stat st;
+    uint8_t mbr[SECTOR_SIZE], primary[SECTOR_SIZE], secondary[SECTOR_SIZE];
+    uint8_t *entries = NULL;
+    uint64_t p_current, p_backup, p_first, p_last;
+    uint64_t s_current, s_backup, s_first, s_last;
+    uint32_t p_count, p_size, p_crc, s_count, s_size, s_crc;
+    uint64_t entries_bytes, expected_size;
+    int result = EXIT_FAILURE;
+
+    if (argc != 2) {
+        fprintf(stderr, "Usage: %s <sgdisk-backup-file>\n", argv[0]);
+        return EXIT_FAILURE;
+    }
+    file = fopen(argv[1], "rb");
+    if (file == NULL) {
+        fprintf(stderr, "Cannot open backup: %s\n", strerror(errno));
+        return EXIT_FAILURE;
+    }
+    if (fstat(fileno(file), &st) != 0 || !S_ISREG(st.st_mode) || st.st_size < PARTITION_ARRAY_OFFSET) {
+        fprintf(stderr, "Backup is not a regular, sufficiently large file\n");
+        goto done;
+    }
+    if (!read_exact(file, 0, mbr, sizeof(mbr)) ||
+        !read_exact(file, BACKUP_HEADER_OFFSET, primary, sizeof(primary)) ||
+        !read_exact(file, SECONDARY_HEADER_OFFSET, secondary, sizeof(secondary))) {
+        fprintf(stderr, "Backup is truncated\n");
+        goto done;
+    }
+    if (mbr[510] != 0x55 || mbr[511] != 0xaa) {
+        fprintf(stderr, "Protective MBR signature is invalid\n");
+        goto done;
+    }
+    if (!validate_header(primary, "Primary", &p_current, &p_backup, &p_first, &p_last,
+                         &p_count, &p_size, &p_crc) ||
+        !validate_header(secondary, "Secondary", &s_current, &s_backup, &s_first, &s_last,
+                         &s_count, &s_size, &s_crc)) {
+        goto done;
+    }
+
+    if (p_count == 0 || p_size < 128 || (p_size % 8) != 0 ||
+        (uint64_t)p_count > UINT64_MAX / (uint64_t)p_size) {
+        fprintf(stderr, "GPT partition entry geometry is invalid\n");
+        goto done;
+    }
+    entries_bytes = (uint64_t)p_count * (uint64_t)p_size;
+    if (entries_bytes > MAX_PARTITION_ARRAY_SIZE ||
+        entries_bytes > UINT64_MAX - PARTITION_ARRAY_OFFSET) {
+        fprintf(stderr, "GPT partition array is unreasonably large\n");
+        goto done;
+    }
+    expected_size = PARTITION_ARRAY_OFFSET + entries_bytes;
+    if ((uint64_t)st.st_size != expected_size) {
+        fprintf(stderr, "Backup size mismatch: expected=%" PRIu64 " actual=%" PRIu64 "\n",
+                expected_size, (uint64_t)st.st_size);
+        goto done;
+    }
+    if (p_current != 1 || s_backup != 1 || p_backup != s_current ||
+        p_first != s_first || p_last != s_last || p_count != s_count ||
+        p_size != s_size || p_crc != s_crc ||
+        memcmp(primary + 56, secondary + 56, 16) != 0 ||
+        p_first > p_last || p_last >= p_backup) {
+        fprintf(stderr, "Primary and secondary GPT metadata are inconsistent\n");
+        goto done;
+    }
+
+    entries = malloc((size_t)entries_bytes);
+    if (entries == NULL) {
+        fprintf(stderr, "Cannot allocate GPT partition array\n");
+        goto done;
+    }
+    if (!read_exact(file, PARTITION_ARRAY_OFFSET, entries, (size_t)entries_bytes)) {
+        fprintf(stderr, "Cannot read GPT partition array\n");
+        goto done;
+    }
+    if (crc32_ieee(entries, (size_t)entries_bytes) != p_crc) {
+        fprintf(stderr, "GPT partition array CRC mismatch\n");
+        goto done;
+    }
+
+    printf("GPT backup integrity OK: bytes=%" PRIu64 " entries=%" PRIu32
+           " entry_size=%" PRIu32 " original_backup_lba=%" PRIu64 "\n",
+           expected_size, p_count, p_size, p_backup);
+    result = EXIT_SUCCESS;
+
+done:
+    free(entries);
+    fclose(file);
+    return result;
+}
