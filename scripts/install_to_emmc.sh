@@ -204,6 +204,8 @@ set_progress 10 "Step 1/5: Partitioning internal drive ($TARGET_DEV)..."
     --new="5:${P5_START}:${P5_END}" --change-name="5:userdata" --typecode="5:8300" \
     "$TARGET_DEV" >> "$LOG_FILE" 2>&1
 
+/system/bin/sgdisk --verify "$TARGET_DEV" >> "$LOG_FILE" 2>&1
+
 # Depthcharge kernel boot priority (Priority=15, Tries=15, Successful=1)
 /system/bin/sgdisk --attributes=2:set:48 --attributes=2:set:49 --attributes=2:set:50 --attributes=2:set:51 \
                    --attributes=2:set:52 --attributes=2:set:53 --attributes=2:set:54 --attributes=2:set:55 \
@@ -212,6 +214,9 @@ set_progress 10 "Step 1/5: Partitioning internal drive ($TARGET_DEV)..."
 # Do not write partition payloads through stale kernel partition mappings.
 /system/bin/blockdev --rereadpt "$TARGET_DEV" >> "$LOG_FILE" 2>&1
 sleep 1
+for part_dev in "$DP2" "$DP3" "$DP4" "$DP5"; do
+    [ -b "$part_dev" ] || { log_msg "[-] ERROR: Kernel partition node is unavailable after reread: $part_dev"; exit 1; }
+done
 
 set_progress 25 "Step 2/5: Copying ChromeOS Kernel ($SP2 -> $DP2)..."
 dd if="$SP2" of="$DP2" bs=4M conv=fsync >> "$LOG_FILE" 2>&1
