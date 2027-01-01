@@ -74,7 +74,9 @@ PRODUCT_COPY_FILES += \
     $(DEVICE_PATH)/scripts/install_to_emmc.sh:$(TARGET_COPY_OUT_VENDOR)/bin/install_to_emmc.sh \
     $(DEVICE_PATH)/init.trogdor.installer.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.trogdor.installer.rc
 
-PRODUCT_PACKAGES += InstallAndroid
+PRODUCT_PACKAGES += \
+    InstallAndroid \
+    installer_broker
 endif
 
 # IDC
