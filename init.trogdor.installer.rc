@@ -17,6 +17,8 @@ service install_to_emmc /system/bin/sh /vendor/bin/install_to_emmc.sh
 on post-fs-data
     mkdir /metadata/installer_broker 0700 system system
     restorecon_recursive /metadata/installer_broker
+    mkdir /metadata/installer_worker 0700 system system
+    restorecon_recursive /metadata/installer_worker
 
 service installer_worker /system_ext/bin/installer_worker
     class late_start
