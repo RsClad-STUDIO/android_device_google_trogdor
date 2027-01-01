@@ -32,7 +32,18 @@ on_exit() {
 }
 trap on_exit EXIT
 
-/system/bin/setprop vendor.installer.state "running" 2>/dev/null || true
+# The UI relies on this property to distinguish an active install from a
+# stale/unknown state. If it cannot be published and read back, stop before
+# any destructive disk operation so the UI cannot time out over a hidden run.
+if ! /system/bin/setprop vendor.installer.state "running" 2>/dev/null; then
+    log_msg "[-] ERROR: Cannot publish installer running state. Refusing to modify storage."
+    exit 1
+fi
+INSTALLER_STATE=$(/system/bin/getprop vendor.installer.state 2>/dev/null || true)
+if [ "$INSTALLER_STATE" != "running" ]; then
+    log_msg "[-] ERROR: Installer running state did not persist (state=$INSTALLER_STATE). Refusing to modify storage."
+    exit 1
+fi
 /system/bin/setprop vendor.installer.percent "0" 2>/dev/null || true
 
 log_msg "============================================================"
