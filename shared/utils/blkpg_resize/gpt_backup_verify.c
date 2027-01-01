@@ -232,7 +232,7 @@ int main(int argc, char **argv) {
         p_size != s_size || p_crc != s_crc || p_header_size != s_header_size ||
         p_entries_lba != 2U || s_current <= entry_sectors + 1U ||
         s_entries_lba != s_current - entry_sectors - 1U || p_backup < entry_sectors + 2U ||
-        memcmp(primary + 56, secondary + 56, 16) != 0 ||
+        memcmp(primary + 56, secondary + 56, 16) != 0 || guid_is_zero(primary + 56) ||
         p_first < 2U || p_first > p_last || p_last >= p_backup) {
         fprintf(stderr, "Primary and secondary GPT metadata are inconsistent\n");
         goto done;
