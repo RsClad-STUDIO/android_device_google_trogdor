@@ -15,7 +15,8 @@
 using aidl::android::hardware::thermal::impl::trogdor::Thermal;
 
 int main() {
-    ABinderProcess_setThreadPoolMaxThreadCount(4);
+    // The HAL is low-volume; keep the Binder pool single-threaded.
+    ABinderProcess_setThreadPoolMaxThreadCount(0);
 
     auto thermal = ndk::SharedRefBase::make<Thermal>();
     const std::string instance = std::string(Thermal::descriptor) + "/default";
