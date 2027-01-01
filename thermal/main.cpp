@@ -6,6 +6,9 @@
 #include "Thermal.h"
 
 #include <android-base/logging.h>
+
+#include <cstdlib>
+#include <string>
 #include <android/binder_manager.h>
 #include <android/binder_process.h>
 
