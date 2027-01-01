@@ -50,7 +50,8 @@ static int validate_header(const uint8_t *header, const char *label,
                            uint64_t *current_lba, uint64_t *backup_lba,
                            uint64_t *first_usable, uint64_t *last_usable,
                            uint32_t *entry_count, uint32_t *entry_size,
-                           uint32_t *entries_crc) {
+                           uint32_t *entries_crc, uint32_t *header_size_out,
+                           uint64_t *entries_lba) {
     uint8_t copy[GPT_HEADER_MAX_SIZE];
     const uint32_t revision = read_le32(header + 8);
     const uint32_t header_size = read_le32(header + 12);
@@ -82,6 +83,8 @@ static int validate_header(const uint8_t *header, const char *label,
     *entry_count = read_le32(header + 80);
     *entry_size = read_le32(header + 84);
     *entries_crc = read_le32(header + 88);
+    *header_size_out = header_size;
+    *entries_lba = read_le64(header + 72);
     return 1;
 }
 
@@ -90,10 +93,10 @@ int main(int argc, char **argv) {
     struct stat st;
     uint8_t mbr[SECTOR_SIZE], primary[SECTOR_SIZE], secondary[SECTOR_SIZE];
     uint8_t *entries = NULL;
-    uint64_t p_current, p_backup, p_first, p_last;
-    uint64_t s_current, s_backup, s_first, s_last;
-    uint32_t p_count, p_size, p_crc, s_count, s_size, s_crc;
-    uint64_t entries_bytes, expected_size;
+    uint64_t p_current, p_backup, p_first, p_last, p_entries_lba;
+    uint64_t s_current, s_backup, s_first, s_last, s_entries_lba;
+    uint32_t p_count, p_size, p_crc, p_header_size, s_count, s_size, s_crc, s_header_size;
+    uint64_t entries_bytes, entry_sectors, expected_size;
     int result = EXIT_FAILURE;
 
     if (argc != 2) {
@@ -120,8 +123,8 @@ int main(int argc, char **argv) {
         goto done;
     }
     /* Require exactly one protective 0xEE entry starting at LBA 1. */
-    if (mbr[446 + 4] != 0xee ||
-        read_le32(mbr + 446 + 8) != 1U ||
+    if (mbr[446] != 0 || mbr[446 + 4] != 0xee ||
+        read_le32(mbr + 446 + 8) != 1U || read_le32(mbr + 446 + 12) == 0 ||
         mbr[462 + 4] != 0 || read_le32(mbr + 462 + 8) != 0 ||
         mbr[478 + 4] != 0 || read_le32(mbr + 478 + 8) != 0 ||
         mbr[494 + 4] != 0 || read_le32(mbr + 494 + 8) != 0) {
@@ -130,9 +133,9 @@ int main(int argc, char **argv) {
     }
 
     if (!validate_header(primary, "Primary", &p_current, &p_backup, &p_first, &p_last,
-                         &p_count, &p_size, &p_crc) ||
+                         &p_count, &p_size, &p_crc, &p_header_size, &p_entries_lba) ||
         !validate_header(secondary, "Secondary", &s_current, &s_backup, &s_first, &s_last,
-                         &s_count, &s_size, &s_crc)) {
+                         &s_count, &s_size, &s_crc, &s_header_size, &s_entries_lba)) {
         goto done;
     }
 
@@ -147,6 +150,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "GPT partition array is unreasonably large\n");
         goto done;
     }
+    entry_sectors = (entries_bytes + (SECTOR_SIZE - 1U)) / SECTOR_SIZE;
     expected_size = PARTITION_ARRAY_OFFSET + entries_bytes;
     if ((uint64_t)st.st_size != expected_size) {
         fprintf(stderr, "Backup size mismatch: expected=%" PRIu64 " actual=%" PRIu64 "\n",
@@ -155,9 +159,11 @@ int main(int argc, char **argv) {
     }
     if (p_current != 1 || s_backup != 1 || p_backup != s_current ||
         p_first != s_first || p_last != s_last || p_count != s_count ||
-        p_size != s_size || p_crc != s_crc ||
+        p_size != s_size || p_crc != s_crc || p_header_size != s_header_size ||
+        p_entries_lba != 2U || s_entries_lba + entry_sectors != s_current - 1U ||
+        p_backup < entry_sectors + 2U ||
         memcmp(primary + 56, secondary + 56, 16) != 0 ||
-        p_first > p_last || p_last >= p_backup) {
+        p_first < 2U || p_first > p_last || p_last >= p_backup) {
         fprintf(stderr, "Primary and secondary GPT metadata are inconsistent\n");
         goto done;
     }
