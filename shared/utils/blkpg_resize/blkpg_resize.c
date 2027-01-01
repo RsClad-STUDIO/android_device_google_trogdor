@@ -83,7 +83,7 @@ static int get_sysfs_device_path(dev_t device, char *resolved, size_t resolved_s
     int length = snprintf(path, sizeof(path), "/sys/dev/block/%u:%u",
                           major(device), minor(device));
 
-    if (length < 0 || (size_t)length >= sizeof(path))
+    if (length < 0 || (size_t)length >= sizeof(path) || resolved_size < PATH_MAX)
         return -1;
     if (!realpath(path, resolved) || strlen(resolved) >= resolved_size)
         return -1;
