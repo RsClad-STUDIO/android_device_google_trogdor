@@ -172,11 +172,11 @@ if [ "$CURR_PART_SECTORS" -lt "$TARGET_MIN_SECTORS" ]; then
     GPT_BACKUP="/metadata/expand_userdata_gpt_$(date +%Y%m%d_%H%M%S).bin"
     [ ! -e "$GPT_BACKUP" ] || fail "GPT backup path already exists: $GPT_BACKUP"
     umask 077
-    [ -x /vendor/bin/gpt_backup_verify ] || fail "gpt_backup_verify is unavailable; refusing to modify partition table"
+    [ -x /system_ext/bin/gpt_backup_verify ] || fail "gpt_backup_verify is unavailable; refusing to modify partition table"
     log "Saving original GPT to $GPT_BACKUP..."
     /system/bin/sgdisk --backup="$GPT_BACKUP" "$DISK" || fail "Unable to save original GPT backup; refusing to modify partition table"
     [ -s "$GPT_BACKUP" ] || fail "GPT backup file is missing or empty; refusing to modify partition table"
-    /vendor/bin/gpt_backup_verify "$GPT_BACKUP" || fail "GPT backup integrity verification failed; refusing to modify partition table"
+    /system_ext/bin/gpt_backup_verify "$GPT_BACKUP" || fail "GPT backup integrity verification failed; refusing to modify partition table"
     [ -x /system/bin/fsync ] || fail "fsync is unavailable; cannot guarantee GPT backup durability"
     /system/bin/fsync "$GPT_BACKUP" /metadata || fail "Unable to flush GPT backup file and metadata directory"
     log "Original GPT backup verified and synced ($(wc -c < "$GPT_BACKUP") bytes)"
@@ -221,9 +221,9 @@ if [ "$CURR_PART_SECTORS" -lt "$TARGET_MIN_SECTORS" ]; then
 
     # 6. Update the live kernel partition size. Failure is fatal; never run
     # filesystem resize against a stale kernel partition geometry.
-    [ -x /vendor/bin/blkpg_resize ] || fail "blkpg_resize is unavailable; kernel partition geometry cannot be updated"
+    [ -x /system_ext/bin/blkpg_resize ] || fail "blkpg_resize is unavailable; kernel partition geometry cannot be updated"
     log "Calling blkpg_resize $DISK $PART $START_BYTES $LENGTH_BYTES..."
-    /vendor/bin/blkpg_resize "$DISK" "$PART" "$START_BYTES" "$LENGTH_BYTES"
+    /system_ext/bin/blkpg_resize "$DISK" "$PART" "$START_BYTES" "$LENGTH_BYTES"
 
     sleep 0.5
     LIVE_PART_SECTORS=$(cat "/sys/class/block/${USERDATA_NAME}/size" 2>/dev/null || true)
