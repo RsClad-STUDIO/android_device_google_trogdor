@@ -88,3 +88,6 @@
 /dev/media[0-9]+                              u:object_r:video_device:s0
 /dev/v4l-subdev[0-9]+                         u:object_r:video_device:s0
 /vendor/bin/hw/android\.hardware\.camera\.provider-service\.lineage u:object_r:hal_camera_default_exec:s0
+
+# Installer-only system_ext Binder broker
+/system_ext/bin/installer_broker u:object_r:installer_broker_exec:s0
