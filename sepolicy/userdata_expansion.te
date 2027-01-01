@@ -13,14 +13,20 @@ allow expand_userdata expand_userdata_script:file { getattr open read };
 allow expand_userdata expand_userdata_verify_exec:file { getattr open read execute map execute_no_trans };
 allow expand_userdata system_file:file { getattr open read execute map execute_no_trans };
 
-# Small, fixed-argument BLKPG helper. This is the only userdata-expansion
-# process granted CAP_SYS_ADMIN; it does not invoke a shell or arbitrary tools.
+# The daemon accepts only a fixed RESIZE request from expand_userdata, resolves
+# the active userdata parent itself, and never invokes a shell or arbitrary tools.
+# init.rc restricts its Linux capability set to CAP_SYS_ADMIN only.
 type userdata_gpt, domain;
 typeattribute userdata_gpt coredomain;
 type userdata_gpt_exec, exec_type, system_file_type, file_type;
+type userdata_gpt_socket, file_type;
 
-domain_auto_trans(expand_userdata, userdata_gpt_exec, userdata_gpt)
+init_daemon_domain(userdata_gpt)
 allow userdata_gpt self:global_capability_class_set sys_admin;
+allow userdata_gpt userdata_gpt_socket:unix_stream_socket {
+    accept getattr getopt read setopt write
+};
+unix_socket_connect(expand_userdata, userdata_gpt, userdata_gpt_socket)
 
 # Deliberately no block_device permissions here. The exact parent-disk label
 # must be confirmed from the completed image before adding device access rules.
