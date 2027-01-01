@@ -6,6 +6,19 @@
 
 set -eu
 
+# Require /metadata to be an actual writable block-backed mount before
+# opening logs or creating the GPT recovery backup. Otherwise a directory on
+# the temporary root filesystem could make the backup disappear after reboot.
+META_MOUNT_LINE=$(awk '$2 == "/metadata" { print; exit }' /proc/mounts)
+[ -n "$META_MOUNT_LINE" ] || exit 1
+META_DEV=$(echo "$META_MOUNT_LINE" | awk '{print $1}')
+META_OPTS=$(echo "$META_MOUNT_LINE" | awk '{print $4}')
+[ -b "$META_DEV" ] || exit 1
+case ",$META_OPTS," in
+    *,rw,*) ;;
+    *) exit 1 ;;
+esac
+
 LOG_FILE="/metadata/expand_userdata.log"
 exec >> "$LOG_FILE" 2>&1
 
@@ -22,7 +35,6 @@ fail() {
 log "Started at $(date)"
 
 # 1. Determine the root disk and userdata partition.
-META_DEV=$(grep -w "/metadata" /proc/mounts 2>/dev/null | awk 'NR == 1 {print $1}')
 DISK=""
 PART=""
 USERDATA_DEV=""
