@@ -1,0 +1,8 @@
+# Read-only access to kernel thermal zones and cooling-device state.
+allow hal_thermal_default sysfs_thermal:dir r_dir_perms;
+allow hal_thermal_default sysfs_thermal:file r_file_perms;
+allow hal_thermal_default sysfs_thermal:lnk_file read;
+
+# Read the battery temperature exported by the SBS power_supply driver.
+allow hal_thermal_default sysfs:dir r_dir_perms;
+r_dir_file(hal_thermal_default, sysfs_batteryinfo)
