@@ -188,6 +188,11 @@ fi
 
 log_msg "[+] Preflight passed: source kernel=$SP2_SECTORS sectors, system=$SUPER_SECTORS sectors; target userdata starts=$P5_START ends=$P5_END."
 
+# Validate required tools before any target partition table is changed.
+for tool in /system/bin/sgdisk /system/bin/blockdev /system/bin/dd /system/bin/mke2fs /system/bin/make_f2fs; do
+    [ -x "$tool" ] || { log_msg "[-] ERROR: Required installer tool is unavailable: $tool"; exit 1; }
+done
+
 set_progress 10 "Step 1/5: Partitioning internal drive ($TARGET_DEV)..."
 /system/bin/sgdisk --zap-all "$TARGET_DEV" >> "$LOG_FILE" 2>&1
 
@@ -202,20 +207,17 @@ set_progress 10 "Step 1/5: Partitioning internal drive ($TARGET_DEV)..."
 # Depthcharge kernel boot priority (Priority=15, Tries=15, Successful=1)
 /system/bin/sgdisk --attributes=2:set:48 --attributes=2:set:49 --attributes=2:set:50 --attributes=2:set:51 \
                    --attributes=2:set:52 --attributes=2:set:53 --attributes=2:set:54 --attributes=2:set:55 \
-                   --attributes=2:set:56 "$TARGET_DEV" >> "$LOG_FILE" 2>&1 || true
+                   --attributes=2:set:56 "$TARGET_DEV" >> "$LOG_FILE" 2>&1
 
-/system/bin/blockdev --rereadpt "$TARGET_DEV" 2>/dev/null || true
+# Do not write partition payloads through stale kernel partition mappings.
+/system/bin/blockdev --rereadpt "$TARGET_DEV" >> "$LOG_FILE" 2>&1
 sleep 1
 
 set_progress 25 "Step 2/5: Copying ChromeOS Kernel ($SP2 -> $DP2)..."
 dd if="$SP2" of="$DP2" bs=4M conv=fsync >> "$LOG_FILE" 2>&1
 
 set_progress 35 "Step 3/5: Initializing clean metadata partition ($DP3)..."
-if [ -x /system/bin/mke2fs ]; then
-    /system/bin/mke2fs -F -q -t ext4 -b 4096 -L metadata "$DP3" >> "$LOG_FILE" 2>&1 || dd if=/dev/zero of="$DP3" bs=4M count=4 conv=fsync >> "$LOG_FILE" 2>&1
-else
-    dd if=/dev/zero of="$DP3" bs=4M count=4 conv=fsync >> "$LOG_FILE" 2>&1
-fi
+/system/bin/mke2fs -F -q -t ext4 -b 4096 -L metadata "$DP3" >> "$LOG_FILE" 2>&1
 
 set_progress 45 "Step 4/5: Copying Android system container (~11.6 GB)..."
 dd if="$SP4" of="$DP4" bs=4M conv=fsync >> "$LOG_FILE" 2>&1 &
@@ -240,15 +242,11 @@ done
 wait "$DD_PID"
 
 set_progress 88 "Step 5/5: Pre-formatting userdata on internal storage ($DP5)..."
-if [ -x /system/bin/make_f2fs ]; then
-    /system/bin/make_f2fs -f -q -g android -O encrypt,extra_attr,project_quota,quota,compression -l data "$DP5" >> "$LOG_FILE" 2>&1
-else
-    dd if=/dev/zero of="$DP5" bs=4M count=8 conv=fsync >> "$LOG_FILE" 2>&1
-fi
+/system/bin/make_f2fs -f -q -g android -O encrypt,extra_attr,project_quota,quota,compression -l data "$DP5" >> "$LOG_FILE" 2>&1
 
 set_progress 95 "Finalizing PMBR and syncing disks..."
-# Preserve PMBR protective boot record
-dd if="$BOOT_DEV" of="$TARGET_DEV" bs=1 count=16 skip=446 seek=446 conv=notrunc >> "$LOG_FILE" 2>&1 || true
+# sgdisk creates the GPT protective MBR when writing the new partition table.
+# Do not copy an arbitrary 16-byte source MBR partition entry over it.
 sync
 
 set_progress 100 "Installation Complete!"
