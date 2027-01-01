@@ -1,0 +1,24 @@
+# Userdata expansion shell process: no CAP_SYS_ADMIN and no direct helper privilege.
+type expand_userdata, domain;
+type expand_userdata_exec, exec_type, vendor_file_type, file_type;
+type expand_userdata_script, file_type, vendor_file_type;
+type expand_userdata_verify_exec, exec_type, vendor_file_type, file_type;
+
+init_daemon_domain(expand_userdata)
+
+# The launcher starts the fixed vendor shell script in this domain.
+allow expand_userdata shell_exec:file { getattr open read execute map execute_no_trans };
+allow expand_userdata expand_userdata_script:file { getattr open read };
+allow expand_userdata expand_userdata_verify_exec:file { getattr open read execute map execute_no_trans };
+allow expand_userdata system_file:file { getattr open read execute map execute_no_trans };
+
+# Small, fixed-argument BLKPG helper. This is the only userdata-expansion
+# process granted CAP_SYS_ADMIN; it does not invoke a shell or arbitrary tools.
+type userdata_gpt, domain;
+type userdata_gpt_exec, exec_type, vendor_file_type, file_type;
+
+domain_auto_trans(expand_userdata, userdata_gpt_exec, userdata_gpt)
+allow userdata_gpt self:global_capability_class_set sys_admin;
+
+# Deliberately no block_device permissions here. The exact parent-disk label
+# must be confirmed from the completed image before adding device access rules.
