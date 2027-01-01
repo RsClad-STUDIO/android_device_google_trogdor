@@ -86,10 +86,14 @@ include hardware/google/pixel/power-libperfmgr/aidl/device.mk
 PRODUCT_COPY_FILES += \
     $(DEVICE_PATH)/powerhint.json:$(TARGET_COPY_OUT_VENDOR)/etc/powerhint.json
 
-# Power statistics, Health, and Thermal AIDL HALs
+# Power statistics and Health AIDL HALs.
+# The generic QTI Thermal HAL is intentionally not packaged: its current
+# implementation requires a numeric Qualcomm soc_id and hw_platform sysfs
+# node, while SC7180 on this device exposes neither. It also has no SC7180
+# sensor map. Keep kernel thermal-zone protection enabled until a
+# device-specific framework Thermal HAL is implemented.
 PRODUCT_PACKAGES += \
     android.hardware.power.stats-service.example \
-    android.hardware.thermal-service.qti \
     android.hardware.health-service.example
 
 # Lights HAL
