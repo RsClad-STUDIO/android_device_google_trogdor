@@ -66,6 +66,7 @@ PRODUCT_COPY_FILES += \
 
 # The destructive internal-storage installer is isolated to the USB installer product.
 PRODUCT_PACKAGES += \
+    expand_userdata_launcher \
     blkpg_resize \
     gpt_backup_verify
 
