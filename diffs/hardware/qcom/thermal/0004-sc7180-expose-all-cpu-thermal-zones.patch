@@ -1,3 +1,19 @@
+diff --git a/thermalConfig.cpp b/thermalConfig.cpp
+--- a/thermalConfig.cpp
++++ b/thermalConfig.cpp
+@@ -130,10 +130,12 @@
+ 	std::vector<std::string> cpu_sensors_sc7180 = {
+ 		"cpu0-thermal",
+ 		"cpu1-thermal",
+ 		"cpu2-thermal",
+ 		"cpu3-thermal",
+ 		"cpu4-thermal",
+ 		"cpu5-thermal",
+ 		"cpu6-thermal",
+ 		"cpu7-thermal",
++		"cpu8-thermal",
++		"cpu9-thermal",
+ 	};
 diff --git a/thermalCommon.cpp b/thermalCommon.cpp
 --- a/thermalCommon.cpp
 +++ b/thermalCommon.cpp
