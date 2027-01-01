@@ -67,7 +67,7 @@ static int validate_partition_entries(const uint8_t *entries, uint32_t count,
 
     ranges = calloc(count, sizeof(*ranges));
     if (ranges == NULL) {
-        fprintf(stderr, "Cannot allocate partition range validation buffer\\n");
+        fprintf(stderr, "Cannot allocate partition range validation buffer\n");
         return 0;
     }
 
@@ -76,7 +76,7 @@ static int validate_partition_entries(const uint8_t *entries, uint32_t count,
         if (guid_is_zero(entry)) {
             for (uint32_t j = 0; j < entry_size; ++j) {
                 if (entry[j] != 0) {
-                    fprintf(stderr, "Unused GPT entry %" PRIu32 " contains data\\n", i + 1);
+                    fprintf(stderr, "Unused GPT entry %" PRIu32 " contains data\n", i + 1);
                     free(ranges);
                     return 0;
                 }
@@ -88,7 +88,7 @@ static int validate_partition_entries(const uint8_t *entries, uint32_t count,
         const uint64_t last = read_le64(entry + 40);
         if (guid_is_zero(entry + 16) || first < first_usable ||
             first > last || last > last_usable) {
-            fprintf(stderr, "GPT entry %" PRIu32 " has invalid GUID or LBA range\\n", i + 1);
+            fprintf(stderr, "GPT entry %" PRIu32 " has invalid GUID or LBA range\n", i + 1);
             free(ranges);
             return 0;
         }
@@ -100,7 +100,7 @@ static int validate_partition_entries(const uint8_t *entries, uint32_t count,
     qsort(ranges, used, sizeof(*ranges), compare_ranges);
     for (uint32_t i = 1; i < used; ++i) {
         if (ranges[i].first <= ranges[i - 1].last) {
-            fprintf(stderr, "GPT partition entries overlap\\n");
+            fprintf(stderr, "GPT partition entries overlap\n");
             free(ranges);
             return 0;
         }
