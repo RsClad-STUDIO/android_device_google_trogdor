@@ -263,7 +263,7 @@ esac
 [ "$FINAL_TOTAL_SECTORS" = "$TOTAL_DISK_SECTORS" ] || fail "Disk geometry changed during expansion"
 
 FINAL_MARKER="v1|$PARTUUID|$FINAL_PART_SECTORS|$FINAL_TOTAL_SECTORS|$START_SECTOR|$FS_TYPE"
-MARKER_TMP="${MARKER}.tmp.$"
+MARKER_TMP="${MARKER}.tmp.$$"
 [ ! -e "$MARKER_TMP" ] || fail "Temporary completion marker already exists: $MARKER_TMP"
 umask 077
 printf '%s\n' "$FINAL_MARKER" > "$MARKER_TMP" || fail "Unable to write completion marker"
