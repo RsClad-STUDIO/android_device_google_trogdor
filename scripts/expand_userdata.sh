@@ -145,8 +145,7 @@ log "Detected userdata filesystem: $FS_TYPE"
 # A successful expansion is recorded on the persistent metadata partition.
 # Match the partition identity and geometry so a replaced/resized disk is not
 # incorrectly treated as already processed.
-PART_INFO=$(/system/bin/sgdisk --info="$PART" "$DISK" 2>/dev/null) || fail "Unable to read userdata GPT entry"
-PARTUUID=$(echo "$PART_INFO" | grep -i "Partition unique GUID" | awk '{print $NF}')
+PARTUUID=$(/system/bin/blkid -s PARTUUID -o value "$USERDATA_DEV" 2>/dev/null || true)
 [ -n "$PARTUUID" ] || fail "Unable to read userdata PARTUUID"
 
 MARKER="/metadata/expand_userdata.done"
