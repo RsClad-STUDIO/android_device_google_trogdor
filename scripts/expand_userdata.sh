@@ -170,6 +170,8 @@ if [ "$CURR_PART_SECTORS" -lt "$TARGET_MIN_SECTORS" ]; then
     [ "$END_SECTOR" -gt "$START_SECTOR" ] || fail "Updated userdata GPT end sector is invalid"
 
     NEW_SECTORS=$(( END_SECTOR - START_SECTOR + 1 ))
+    [ "$NEW_SECTORS" -gt "$CURR_PART_SECTORS" ] || fail "Updated userdata GPT partition did not grow"
+    [ "$NEW_SECTORS" -ge "$TARGET_MIN_SECTORS" ] || fail "Updated userdata GPT partition is still undersized: $NEW_SECTORS sectors"
     START_BYTES=$(( START_SECTOR * 512 ))
     LENGTH_BYTES=$(( NEW_SECTORS * 512 ))
 
