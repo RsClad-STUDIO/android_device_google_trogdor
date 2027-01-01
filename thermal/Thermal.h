@@ -8,7 +8,9 @@
 #include <aidl/android/hardware/thermal/BnThermal.h>
 
 #include <atomic>
+#include <memory>
 #include <mutex>
+#include <cstdint>
 #include <optional>
 #include <thread>
 #include <vector>
