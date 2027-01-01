@@ -187,11 +187,13 @@ int main(int argc, char **argv) {
         goto done;
     }
     /* Require exactly one protective 0xEE entry starting at LBA 1. */
+    const uint64_t backup_lba_from_secondary = read_le64(secondary + 24);
+    const uint32_t expected_protective_size =
+        backup_lba_from_secondary < UINT32_MAX
+            ? (uint32_t)backup_lba_from_secondary : UINT32_MAX;
     if (mbr[446] != 0 || mbr[446 + 4] != 0xee ||
         read_le32(mbr + 446 + 8) != 1U ||
-        read_le32(mbr + 446 + 12) !=
-            (read_le64(secondary + 24) < UINT32_MAX
-                ? (uint32_t)read_le64(secondary + 24) : UINT32_MAX) ||
+        read_le32(mbr + 446 + 12) != expected_protective_size ||
         memcmp(mbr + 462, (uint8_t[48]){0}, 48) != 0) {
         fprintf(stderr, "Protective MBR partition entries are invalid\n");
         goto done;
