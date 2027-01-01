@@ -292,8 +292,7 @@ PRODUCT_COPY_FILES += \
 PRODUCT_VENDOR_PROPERTIES += \
     ro.soc.manufacturer=Qualcomm \
     ro.soc.model=SC7180 \
-    persist.sys.zram_enabled=1 \
-    debug.stagefright.c2inputsurface=-1
+    persist.sys.zram_enabled=1
 
 # Host tools
 PRODUCT_HOST_PACKAGES := \
