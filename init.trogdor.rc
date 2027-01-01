@@ -11,6 +11,7 @@ on fs
 on post-fs
     # set RLIMIT_MEMLOCK to 64MB
     setrlimit 8 67108864 67108864
+    start userdata_gptd
     exec_start expand_userdata
 
 on property:vendor.hw=homestar
@@ -131,9 +132,17 @@ service wpa_supplicant /vendor/bin/hw/wpa_supplicant \
     oneshot
     user root
 
-service expand_userdata /vendor/bin/expand_userdata_launcher
+service userdata_gptd /system_ext/bin/userdata_gptd
     class core
     user root
     group root system
+    capabilities SYS_ADMIN
+    socket userdata_gpt stream+listen 0600 root root u:object_r:userdata_gpt_socket:s0
+
+service expand_userdata /system_ext/bin/expand_userdata_launcher
+    class core
+    user root
+    group root system
+    capabilities
     oneshot
 
