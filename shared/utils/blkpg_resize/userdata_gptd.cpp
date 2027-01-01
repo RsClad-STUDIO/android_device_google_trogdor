@@ -30,7 +30,6 @@ constexpr char kExpectedPeer[] = "u:r:expand_userdata:s0";
 constexpr char kMetadataAlias[] = "/dev/block/by-name/metadata";
 constexpr char kUserdataAlias[] = "/dev/block/by-name/userdata";
 constexpr size_t kMaxRequest = 128;
-constexpr size_t kMaxReply = 64;
 
 bool WriteAll(int fd, const char* data, size_t length) {
     size_t offset = 0;
@@ -144,10 +143,11 @@ bool ResolveActiveDisk(std::string* diskPath, dev_t* diskDevice,
         return false;
     }
 
-    const std::string userdataName = userdataSysfs.substr(userdataSlash + 1);
-    const std::string diskName = userdataSysfs.substr(
-            userdataSysfs.find_last_of('/', userdataSlash - 1) + 1,
-            userdataSlash - userdataSysfs.find_last_of('/', userdataSlash - 1) - 1);
+    const size_t parentSlash = userdataSysfs.find_last_of('/', userdataSlash - 1);
+    if (parentSlash == std::string::npos || parentSlash + 1 >= userdataSlash)
+        return false;
+    const std::string diskName =
+            userdataSysfs.substr(parentSlash + 1, userdataSlash - parentSlash - 1);
     if (!IsWholeDiskName(diskName)) return false;
 
     uint64_t partitionNumber = 0;
@@ -166,9 +166,12 @@ bool ResolveActiveDisk(std::string* diskPath, dev_t* diskDevice,
     if (!SysfsPath(diskStat.st_rdev, &diskSysfs) || diskSysfs != userdataDirectory)
         return false;
 
+    if (*userdataStart == 0 || *userdataSize == 0 || *totalDiskSize == 0 ||
+        *userdataStart >= *totalDiskSize ||
+        *userdataSize > *totalDiskSize - *userdataStart) return false;
+
     *diskPath = candidate;
     *diskDevice = diskStat.st_rdev;
-    (void)userdataName;
     return true;
 }
 
@@ -205,7 +208,9 @@ bool HandleRequest(int fd) {
     if (!ParseU64(request.substr(first + 1, second - first - 1), &startBytes) ||
         !ParseU64(request.substr(second + 1), &lengthBytes) ||
         lengthBytes == 0 || startBytes % 512 != 0 || lengthBytes % 512 != 0 ||
-        startBytes > UINT64_MAX - lengthBytes) {
+        startBytes > UINT64_MAX - lengthBytes ||
+        startBytes > static_cast<uint64_t>(LLONG_MAX) ||
+        lengthBytes > static_cast<uint64_t>(LLONG_MAX)) {
         (void)WriteAll(fd, "ERR RANGE\n", 10);
         return false;
     }
