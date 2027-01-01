@@ -54,6 +54,9 @@ const std::vector<SensorConfig>& Sensors() {
         for (int i = 0; i < 10; ++i) {
             std::array<float, kSeverityCount> thresholds;
             thresholds.fill(NaN());
+            // SC7180 CPU DTS trips: 90/95 C passive, 110 C critical.
+            // Map the two passive trip levels to MODERATE/SEVERE and the
+            // critical shutdown trip to SHUTDOWN in the AIDL severity array.
             thresholds[2] = 90.0f;
             thresholds[3] = 95.0f;
             thresholds[6] = 110.0f;
@@ -64,6 +67,7 @@ const std::vector<SensorConfig>& Sensors() {
         for (int i = 0; i < 2; ++i) {
             std::array<float, kSeverityCount> thresholds;
             thresholds.fill(NaN());
+            // SC7180 GPU DTS trips: 95 C passive, 110 C critical.
             thresholds[2] = 95.0f;
             thresholds[6] = 110.0f;
             result.push_back({"gpuss" + std::to_string(i), TemperatureType::GPU,
