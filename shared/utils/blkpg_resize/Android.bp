@@ -9,6 +9,12 @@ package {
 }
 
 cc_binary {
+    name: "expand_userdata_launcher",
+    vendor: true,
+    srcs: ["expand_userdata_launcher.c"],
+}
+
+cc_binary {
     name: "blkpg_resize",
     vendor: true,
     srcs: ["blkpg_resize.c"],
