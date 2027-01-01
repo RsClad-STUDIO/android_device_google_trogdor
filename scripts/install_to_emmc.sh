@@ -39,87 +39,104 @@ log_msg "============================================================"
 log_msg " LineageOS Internal Storage Installer (Google Trogdor)"
 log_msg "============================================================"
 
-# 1. Identify booted drive (Live USB)
+# 1. Identify the boot source from a mounted physical partition.
+# Never guess a source disk: an incorrect fallback can make the installer
+# erase the device it is currently booted from.
 BOOT_DEV=""
 for mount_point in /metadata /data; do
-    DEV=$(grep -w "$mount_point" /proc/mounts 2>/dev/null | awk '{print $1}')
-    if [ -n "$DEV" ] && [ -b "$DEV" ]; then
-        BASE=$(basename "$DEV")
-        case "$BASE" in
-            mmcblk*p*|nvme*p*)
-                BOOT_DEV="/dev/block/${BASE%p*}"
-                ;;
-            sd[a-z][0-9]*)
-                BOOT_DEV="/dev/block/$(echo "$BASE" | sed -E 's/[0-9]+$//')"
-                ;;
-        esac
-        break
-    fi
+    DEV=$(grep -w "$mount_point" /proc/mounts 2>/dev/null | awk 'NR == 1 {print $1}')
+    [ -n "$DEV" ] || continue
+    DEV_REAL=$(readlink -f "$DEV" 2>/dev/null || true)
+    [ -n "$DEV_REAL" ] && [ -b "$DEV_REAL" ] || continue
+    BASE=$(basename "$DEV_REAL")
+    case "$BASE" in
+        mmcblk*p*|nvme*p*)
+            BOOT_DEV="/dev/block/${BASE%p*}"
+            ;;
+        sd[a-z][0-9]*)
+            BOOT_DEV="/dev/block/$(echo "$BASE" | sed -E 's/[0-9]+$//')"
+            ;;
+    esac
+    [ -n "$BOOT_DEV" ] && break
 done
 
 if [ -z "$BOOT_DEV" ] || [ ! -b "$BOOT_DEV" ]; then
-    BOOT_DEV="/dev/block/sda"
+    log_msg "[-] ERROR: Cannot reliably identify the boot source disk. Refusing to install."
+    exit 1
 fi
 
-log_msg "[+] Boot source (Live USB): $BOOT_DEV"
+BOOT_NAME=$(basename "$BOOT_DEV")
+BOOT_DEV_ID=$(cat "/sys/class/block/${BOOT_NAME}/dev" 2>/dev/null || true)
+[ -n "$BOOT_DEV_ID" ] || { log_msg "[-] ERROR: Boot source identity is unavailable."; exit 1; }
 
-# 2. Identify target internal storage (eMMC or NVMe)
-TARGET_DEV=""
+log_msg "[+] Boot source (Live USB): $BOOT_DEV (device id $BOOT_DEV_ID)"
 
-# Check if target was requested via system property or file
+# 2. Require an explicit target selected by the installer UI.
+# Automatic disk selection is intentionally disabled because the next step
+# destroys the target GPT.
 REQ_TARGET=$(/system/bin/getprop vendor.installer.target 2>/dev/null | tr -d ' \r\n')
 if [ -z "$REQ_TARGET" ] && [ -s /data/local/tmp/install_target ]; then
     REQ_TARGET=$(cat /data/local/tmp/install_target 2>/dev/null | tr -d ' \r\n')
 fi
-
-if [ -n "$REQ_TARGET" ]; then
-    case "$REQ_TARGET" in
-        /dev/block/*) CAND_DEV="$REQ_TARGET" ;;
-        *) CAND_DEV="/dev/block/$REQ_TARGET" ;;
-    esac
-    if [ -b "$CAND_DEV" ] && [ "$CAND_DEV" != "$BOOT_DEV" ]; then
-        TARGET_DEV="$CAND_DEV"
-        log_msg "[+] Using requested target drive: $TARGET_DEV"
-    fi
+if [ -z "$REQ_TARGET" ]; then
+    log_msg "[-] ERROR: No target disk was explicitly selected. Refusing to install."
+    exit 1
 fi
 
-if [ -z "$TARGET_DEV" ]; then
-    for cand in /dev/block/mmcblk1 /dev/block/mmcblk0 /dev/block/nvme0n1; do
-        if [ -b "$cand" ] && [ "$cand" != "$BOOT_DEV" ]; then
-            TARGET_DEV="$cand"
-            break
-        fi
-    done
+case "$REQ_TARGET" in
+    /dev/block/*) CAND_DEV="$REQ_TARGET" ;;
+    *) CAND_DEV="/dev/block/$REQ_TARGET" ;;
+esac
+
+CAND_NAME=$(basename "$CAND_DEV")
+case "$CAND_NAME" in
+    mmcblk[0-9]|mmcblk[0-9][0-9]|nvme[0-9]n[0-9]|sd[a-z])
+        ;;
+    *)
+        log_msg "[-] ERROR: Target must be a whole eMMC, NVMe, or SD/SATA disk: $CAND_DEV"
+        exit 1
+        ;;
+esac
+
+if [ ! -b "$CAND_DEV" ] || [ ! -d "/sys/class/block/$CAND_NAME" ]; then
+    log_msg "[-] ERROR: Requested target disk does not exist: $CAND_DEV"
+    exit 1
 fi
 
-# Fallback: check sysfs block devices
-if [ -z "$TARGET_DEV" ]; then
-    for node in /sys/class/block/*; do
-        [ -e "$node" ] || continue
-        NAME=$(basename "$node")
-        case "$NAME" in
-            loop*|ram*|dm-*|zram*|mtd*|*boot*|*rpmb*) continue ;;
-            sd[a-z][0-9]*|*p[0-9]*) continue ;;
-            *)
-                if [ "/dev/block/$NAME" != "$BOOT_DEV" ] && [ -b "/dev/block/$NAME" ]; then
-                    TARGET_DEV="/dev/block/$NAME"
-                    break
-                fi
-                ;;
-        esac
-    done
-fi
-
+TARGET_DEV=$(readlink -f "$CAND_DEV" 2>/dev/null || true)
 if [ -z "$TARGET_DEV" ] || [ ! -b "$TARGET_DEV" ]; then
-    log_msg "[-] ERROR: Internal storage target could not be detected!"
+    log_msg "[-] ERROR: Cannot resolve requested target disk."
     exit 1
 fi
 
 DST_NAME=$(basename "$TARGET_DEV")
-TOTAL_SECTORS=$(cat "/sys/class/block/${DST_NAME}/size" 2>/dev/null || echo 0)
+DST_DEV_ID=$(cat "/sys/class/block/${DST_NAME}/dev" 2>/dev/null || true)
+REMOVABLE_FILE="/sys/class/block/${DST_NAME}/removable"
+if [ -z "$DST_DEV_ID" ] || [ ! -r "$REMOVABLE_FILE" ]; then
+    log_msg "[-] ERROR: Target identity/removable status cannot be verified."
+    exit 1
+fi
+REMOVABLE=$(cat "$REMOVABLE_FILE" 2>/dev/null || true)
+if [ "$REMOVABLE" != "0" ]; then
+    log_msg "[-] ERROR: Target is removable or its internal status is unknown (removable=$REMOVABLE)."
+    exit 1
+fi
+
+if [ "$DST_DEV_ID" = "$BOOT_DEV_ID" ]; then
+    log_msg "[-] ERROR: Target and boot source are the same physical block device."
+    exit 1
+fi
+
+TOTAL_SECTORS=$(cat "/sys/class/block/${DST_NAME}/size" 2>/dev/null || true)
+case "$TOTAL_SECTORS" in
+    ''|*[!0-9]*)
+        log_msg "[-] ERROR: Cannot read a valid target disk size."
+        exit 1
+        ;;
+esac
 TOTAL_GB=$(( TOTAL_SECTORS / 2097152 ))
 
-log_msg "[+] Target internal drive:  $TARGET_DEV (~${TOTAL_GB} GB, ${TOTAL_SECTORS} sectors)"
+log_msg "[+] Explicit target disk: $TARGET_DEV (~${TOTAL_GB} GB, ${TOTAL_SECTORS} sectors)"
 
 if [ "$TOTAL_SECTORS" -lt 30000000 ]; then
     log_msg "[-] ERROR: Target drive size is under 15GB. Aborting."
@@ -137,14 +154,42 @@ case "$TARGET_DEV" in
     *)               DP1="${TARGET_DEV}1";  DP2="${TARGET_DEV}2";  DP3="${TARGET_DEV}3";  DP4="${TARGET_DEV}4";  DP5="${TARGET_DEV}5" ;;
 esac
 
-set_progress 10 "Step 1/5: Partitioning internal drive ($TARGET_DEV)..."
-/system/bin/sgdisk --zap-all "$TARGET_DEV" >> "$LOG_FILE" 2>&1
+# Validate every source partition and the complete target layout before
+# the first destructive command.
+[ -b "$SP2" ] || { log_msg "[-] ERROR: Source kernel partition is missing: $SP2"; exit 1; }
+[ -b "$SP4" ] || { log_msg "[-] ERROR: Source system container is missing: $SP4"; exit 1; }
 
-SUPER_SECTORS=$(cat "/sys/class/block/$(basename "$SP4")/size" 2>/dev/null || echo 24297472)
+SP2_SECTORS=$(cat "/sys/class/block/$(basename "$SP2")/size" 2>/dev/null || true)
+SUPER_SECTORS=$(cat "/sys/class/block/$(basename "$SP4")/size" 2>/dev/null || true)
+case "$SP2_SECTORS:$SUPER_SECTORS" in
+    *[!0-9:]*|::*|:*|*:)
+        log_msg "[-] ERROR: Cannot read valid source partition sizes."
+        exit 1
+        ;;
+esac
+[ "$SP2_SECTORS" -gt 0 ] || { log_msg "[-] ERROR: Source kernel partition size is zero."; exit 1; }
+[ "$SUPER_SECTORS" -gt 0 ] || { log_msg "[-] ERROR: Source system container size is zero."; exit 1; }
+
+KERN_TARGET_SECTORS=131072
+if [ "$SP2_SECTORS" -gt "$KERN_TARGET_SECTORS" ]; then
+    log_msg "[-] ERROR: Source kernel partition exceeds the destination KERN-A partition."
+    exit 1
+fi
+
 P4_START=204800
 P4_END=$(( P4_START + SUPER_SECTORS - 1 ))
 P5_START=$(( P4_END + 1 ))
 P5_END=$(( TOTAL_SECTORS - 34 ))
+MIN_USERDATA_SECTORS=1048576
+if [ "$P4_END" -ge "$P5_END" ] || [ "$P5_END" -le $(( P5_START + MIN_USERDATA_SECTORS )) ]; then
+    log_msg "[-] ERROR: Target is too small for the source system container and minimum userdata partition."
+    exit 1
+fi
+
+log_msg "[+] Preflight passed: source kernel=$SP2_SECTORS sectors, system=$SUPER_SECTORS sectors; target userdata starts=$P5_START ends=$P5_END."
+
+set_progress 10 "Step 1/5: Partitioning internal drive ($TARGET_DEV)..."
+/system/bin/sgdisk --zap-all "$TARGET_DEV" >> "$LOG_FILE" 2>&1
 
 /system/bin/sgdisk \
     --new="1:8192:40959" --change-name="1:misc" --typecode="1:8300" \
