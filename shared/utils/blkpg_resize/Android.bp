@@ -13,3 +13,9 @@ cc_binary {
     vendor: true,
     srcs: ["blkpg_resize.c"],
 }
+
+cc_binary {
+    name: "gpt_backup_verify",
+    vendor: true,
+    srcs: ["gpt_backup_verify.c"],
+}
