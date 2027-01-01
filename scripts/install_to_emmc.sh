@@ -127,6 +127,41 @@ if [ "$DST_DEV_ID" = "$BOOT_DEV_ID" ]; then
     exit 1
 fi
 
+# Refuse to overwrite a disk that is still backing any mounted filesystem.
+# Check through sysfs slaves as well, so dm-crypt / device-mapper mounts
+# backed by a target partition are detected.
+block_depends_on_target() {
+    CHECK_NAME="$1"
+    [ "$CHECK_NAME" = "$DST_NAME" ] && return 0
+
+    CHECK_SYS=$(readlink -f "/sys/class/block/$CHECK_NAME" 2>/dev/null || true)
+    [ -n "$CHECK_SYS" ] || return 1
+    CHECK_PARENT=$(basename "$(dirname "$CHECK_SYS")")
+    [ "$CHECK_PARENT" = "$DST_NAME" ] && return 0
+
+    for SLAVE_PATH in /sys/class/block/"$CHECK_NAME"/slaves/*; do
+        [ -e "$SLAVE_PATH" ] || continue
+        if block_depends_on_target "$(basename "$SLAVE_PATH")"; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+while read -r MOUNT_SOURCE _; do
+    case "$MOUNT_SOURCE" in
+        /dev/*) ;;
+        *) continue ;;
+    esac
+    MOUNT_REAL=$(readlink -f "$MOUNT_SOURCE" 2>/dev/null || true)
+    [ -n "$MOUNT_REAL" ] && [ -b "$MOUNT_REAL" ] || continue
+    MOUNT_NAME=$(basename "$MOUNT_REAL")
+    if block_depends_on_target "$MOUNT_NAME"; then
+        log_msg "[-] ERROR: Target disk is backing a mounted filesystem ($MOUNT_SOURCE). Refusing to overwrite it."
+        exit 1
+    fi
+done < /proc/mounts
+
 TOTAL_SECTORS=$(cat "/sys/class/block/${DST_NAME}/size" 2>/dev/null || true)
 case "$TOTAL_SECTORS" in
     ''|*[!0-9]*)
