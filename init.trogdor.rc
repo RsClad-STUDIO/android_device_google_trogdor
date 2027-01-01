@@ -134,6 +134,7 @@ service wpa_supplicant /vendor/bin/hw/wpa_supplicant \
 
 service userdata_gptd /system_ext/bin/userdata_gptd
     class core
+    disabled
     user root
     group root system
     capabilities SYS_ADMIN
@@ -141,6 +142,7 @@ service userdata_gptd /system_ext/bin/userdata_gptd
 
 service expand_userdata /system_ext/bin/expand_userdata_launcher
     class core
+    disabled
     user root
     group root system
     capabilities
