@@ -140,7 +140,7 @@ if [ "$CURR_PART_SECTORS" -lt "$TARGET_MIN_SECTORS" ]; then
     # Preserve the original GPT before the first on-disk mutation. sgdisk writes
     # the backup and primary GPT structures in sequence, not as one atomic
     # transaction; this file provides a recovery source if a write is interrupted.
-    GPT_BACKUP="/metadata/expand_userdata_gpt_$(date +%Y%m%d_%H%M%S)_$.bin"
+    GPT_BACKUP="/metadata/expand_userdata_gpt_$(date +%Y%m%d_%H%M%S).bin"
     [ ! -e "$GPT_BACKUP" ] || fail "GPT backup path already exists: $GPT_BACKUP"
     umask 077
     log "Saving original GPT to $GPT_BACKUP..."
