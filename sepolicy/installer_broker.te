@@ -24,6 +24,8 @@ allow installer_worker installer_worker_socket:unix_stream_socket {
 
 # Only the broker domain may connect to the worker's local stream socket.
 unix_socket_connect(installer_broker, installer_worker, installer_worker_socket)
+# Verify the connected worker's peer credentials and SELinux context.
+allow installer_broker installer_worker_socket:unix_stream_socket getopt;
 
 # The broker may persist only its private operation journal under /metadata.
 type installer_broker_data_file, file_type;
