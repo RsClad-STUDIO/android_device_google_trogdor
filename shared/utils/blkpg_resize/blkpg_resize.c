@@ -14,6 +14,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
+#include <sys/sysmacros.h>
 #include <unistd.h>
 
 static int parse_int(const char *arg, int *value)
@@ -76,6 +77,123 @@ static int parse_offset(const char *arg, long long *value, int allow_zero)
     return 0;
 }
 
+static int get_sysfs_device_path(dev_t device, char *resolved, size_t resolved_size)
+{
+    char path[PATH_MAX];
+    int length = snprintf(path, sizeof(path), "/sys/dev/block/%u:%u",
+                          major(device), minor(device));
+
+    if (length < 0 || (size_t)length >= sizeof(path))
+        return -1;
+    if (!realpath(path, resolved) || strlen(resolved) >= resolved_size)
+        return -1;
+
+    return 0;
+}
+
+static int get_partition_number(dev_t device, int *partition_number)
+{
+    char device_path[PATH_MAX];
+    char attribute_path[PATH_MAX];
+    char buffer[32];
+    char *end;
+    long value;
+    int fd;
+    ssize_t bytes;
+    int length;
+
+    if (get_sysfs_device_path(device, device_path, sizeof(device_path)) != 0)
+        return -1;
+
+    length = snprintf(attribute_path, sizeof(attribute_path), "%s/partition",
+                      device_path);
+    if (length < 0 || (size_t)length >= sizeof(attribute_path))
+        return -1;
+
+    fd = open(attribute_path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (fd < 0)
+        return -1;
+
+    bytes = read(fd, buffer, sizeof(buffer) - 1);
+    close(fd);
+    if (bytes <= 0 || (size_t)bytes >= sizeof(buffer) - 1)
+        return -1;
+    buffer[bytes] = '\0';
+
+    errno = 0;
+    value = strtol(buffer, &end, 10);
+    if (errno || end == buffer || value <= 0 || value > INT_MAX)
+        return -1;
+    while (*end == '\n' || *end == '\r' || *end == ' ' || *end == '\t')
+        ++end;
+    if (*end != '\0')
+        return -1;
+
+    *partition_number = (int)value;
+    return 0;
+}
+
+static int is_child_of_disk(dev_t disk_device, dev_t partition_device)
+{
+    char disk_path[PATH_MAX];
+    char partition_path[PATH_MAX];
+    char *separator;
+
+    if (get_sysfs_device_path(disk_device, disk_path, sizeof(disk_path)) != 0 ||
+        get_sysfs_device_path(partition_device, partition_path,
+                              sizeof(partition_path)) != 0)
+        return 0;
+
+    separator = strrchr(partition_path, '/');
+    if (separator == NULL || separator == partition_path)
+        return 0;
+    *separator = '\0';
+
+    return strcmp(disk_path, partition_path) == 0;
+}
+
+static int validate_internal_userdata_disk(int disk_fd)
+{
+    struct stat disk_stat;
+    struct stat metadata_stat;
+    struct stat userdata_stat;
+    int metadata_fd = -1;
+    int userdata_fd = -1;
+    int userdata_partition = 0;
+    int valid = 0;
+
+    if (fstat(disk_fd, &disk_stat) < 0 || !S_ISBLK(disk_stat.st_mode))
+        return 0;
+
+    metadata_fd = open("/dev/block/by-name/metadata", O_RDONLY | O_CLOEXEC);
+    userdata_fd = open("/dev/block/by-name/userdata", O_RDONLY | O_CLOEXEC);
+    if (metadata_fd < 0 || userdata_fd < 0)
+        goto out;
+
+    if (fstat(metadata_fd, &metadata_stat) < 0 ||
+        fstat(userdata_fd, &userdata_stat) < 0 ||
+        !S_ISBLK(metadata_stat.st_mode) ||
+        !S_ISBLK(userdata_stat.st_mode))
+        goto out;
+
+    if (get_partition_number(userdata_stat.st_rdev, &userdata_partition) != 0 ||
+        userdata_partition != 5)
+        goto out;
+
+    if (!is_child_of_disk(disk_stat.st_rdev, metadata_stat.st_rdev) ||
+        !is_child_of_disk(disk_stat.st_rdev, userdata_stat.st_rdev))
+        goto out;
+
+    valid = 1;
+
+out:
+    if (metadata_fd >= 0)
+        close(metadata_fd);
+    if (userdata_fd >= 0)
+        close(userdata_fd);
+    return valid;
+}
+
 int main(int argc, char **argv)
 {
     int part_num;
@@ -116,6 +234,12 @@ int main(int argc, char **argv)
 
     if (fstat(fd, &st) < 0 || !S_ISBLK(st.st_mode)) {
         fprintf(stderr, "Target is not a block device: %s\n", argv[1]);
+        close(fd);
+        return 1;
+    }
+
+    if (!validate_internal_userdata_disk(fd)) {
+        fprintf(stderr, "Target disk is not the parent of the active metadata and userdata partitions (userdata must be partition 5)\n");
         close(fd);
         return 1;
     }
