@@ -95,3 +95,4 @@
 /dev/socket/installer_worker u:object_r:installer_worker_socket:s0
 
 /metadata/installer_broker(/.*)? u:object_r:installer_broker_data_file:s0
+/metadata/installer_worker(/.*)? u:object_r:installer_worker_data_file:s0
