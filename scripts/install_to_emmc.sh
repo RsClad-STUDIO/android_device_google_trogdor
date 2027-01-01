@@ -318,7 +318,7 @@ set_progress 95 "Finalizing PMBR and syncing disks..."
 sync
 
 set_progress 100 "Installation Complete!"
-/system/bin/setprop vendor.installer.state "success" 2>/dev/null || true
+/system/bin/setprop vendor.installer.state "success" 2>/dev/null
 
 log_msg ""
 log_msg "============================================================"
