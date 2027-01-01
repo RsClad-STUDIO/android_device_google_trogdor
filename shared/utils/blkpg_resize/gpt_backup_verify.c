@@ -119,6 +119,16 @@ int main(int argc, char **argv) {
         fprintf(stderr, "Protective MBR signature is invalid\n");
         goto done;
     }
+    /* Require exactly one protective 0xEE entry starting at LBA 1. */
+    if (mbr[446 + 4] != 0xee ||
+        read_le32(mbr + 446 + 8) != 1U ||
+        mbr[462 + 4] != 0 || read_le32(mbr + 462 + 8) != 0 ||
+        mbr[478 + 4] != 0 || read_le32(mbr + 478 + 8) != 0 ||
+        mbr[494 + 4] != 0 || read_le32(mbr + 494 + 8) != 0) {
+        fprintf(stderr, "Protective MBR partition entries are invalid\\n");
+        goto done;
+    }
+
     if (!validate_header(primary, "Primary", &p_current, &p_backup, &p_first, &p_last,
                          &p_count, &p_size, &p_crc) ||
         !validate_header(secondary, "Secondary", &s_current, &s_backup, &s_first, &s_last,
