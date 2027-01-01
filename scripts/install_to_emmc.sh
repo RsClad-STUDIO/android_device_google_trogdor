@@ -111,6 +111,18 @@ fi
 
 DST_NAME=$(basename "$TARGET_DEV")
 DST_DEV_ID=$(cat "/sys/class/block/${DST_NAME}/dev" 2>/dev/null || true)
+[ -n "$DST_DEV_ID" ] || { log_msg "[-] ERROR: Target device identity is unavailable."; exit 1; }
+
+# All partition geometry below is expressed in 512-byte sectors. Reject
+# devices with another logical sector size rather than mixing sysfs sectors
+# with GPT LBAs and risking an invalid or truncated target layout.
+BOOT_LOGICAL_BLOCK_SIZE=$(cat "/sys/class/block/${BOOT_NAME}/queue/logical_block_size" 2>/dev/null || true)
+TARGET_LOGICAL_BLOCK_SIZE=$(cat "/sys/class/block/${DST_NAME}/queue/logical_block_size" 2>/dev/null || true)
+if [ "$BOOT_LOGICAL_BLOCK_SIZE" != "512" ] || [ "$TARGET_LOGICAL_BLOCK_SIZE" != "512" ]; then
+    log_msg "[-] ERROR: Unsupported logical sector size (boot=${BOOT_LOGICAL_BLOCK_SIZE:-unknown}, target=${TARGET_LOGICAL_BLOCK_SIZE:-unknown}); 512-byte logical sectors are required."
+    exit 1
+fi
+
 REMOVABLE_FILE="/sys/class/block/${DST_NAME}/removable"
 if [ -z "$DST_DEV_ID" ] || [ ! -r "$REMOVABLE_FILE" ]; then
     log_msg "[-] ERROR: Target identity/removable status cannot be verified."
