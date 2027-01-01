@@ -74,13 +74,7 @@ static int validate_partition_entries(const uint8_t *entries, uint32_t count,
     for (uint32_t i = 0; i < count; ++i) {
         const uint8_t *entry = entries + (size_t)i * entry_size;
         if (guid_is_zero(entry)) {
-            for (uint32_t j = 0; j < entry_size; ++j) {
-                if (entry[j] != 0) {
-                    fprintf(stderr, "Unused GPT entry %" PRIu32 " contains data\n", i + 1);
-                    free(ranges);
-                    return 0;
-                }
-            }
+            /* GPT defines the remaining fields of an unused entry as ignored. */
             continue;
         }
 
@@ -194,10 +188,11 @@ int main(int argc, char **argv) {
     }
     /* Require exactly one protective 0xEE entry starting at LBA 1. */
     if (mbr[446] != 0 || mbr[446 + 4] != 0xee ||
-        read_le32(mbr + 446 + 8) != 1U || read_le32(mbr + 446 + 12) == 0 ||
-        mbr[462 + 4] != 0 || read_le32(mbr + 462 + 8) != 0 ||
-        mbr[478 + 4] != 0 || read_le32(mbr + 478 + 8) != 0 ||
-        mbr[494 + 4] != 0 || read_le32(mbr + 494 + 8) != 0) {
+        read_le32(mbr + 446 + 8) != 1U ||
+        read_le32(mbr + 446 + 12) !=
+            (read_le64(secondary + 24) < UINT32_MAX
+                ? (uint32_t)read_le64(secondary + 24) : UINT32_MAX) ||
+        memcmp(mbr + 462, (uint8_t[48]){0}, 48) != 0) {
         fprintf(stderr, "Protective MBR partition entries are invalid\n");
         goto done;
     }
