@@ -86,6 +86,9 @@
     <!-- Enable Desktop Mode on external DisplayPort displays -->
     <bool name="config_isDesktopModeSupported">true</bool>
 
+    <!-- Enable Android Doze and App Standby; this build targets Google Play Services/FCM. -->
+    <bool name="config_enableAutoPowerModes">true</bool>
+
     <!-- Trogdor has no significant-motion sensor. Allow DeviceIdleController
          to enter deep idle using its inactivity timers without motion checks.
          Movement alone will not wake the device from deep idle. -->
