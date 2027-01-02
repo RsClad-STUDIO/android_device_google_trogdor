@@ -1059,12 +1059,32 @@ index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef7
 +		return static_cast<int32_t>(_ret);
 +	}
 +
++	if (_ipcOutputBuf.data().size() < 16) {
++		LOG(IPAProxy, Error) << "Invalid init response header";
++		return -EINVAL;
++	}
++
 +	int32_t _retValue = IPADataSerializer<int32_t>::deserialize(_ipcOutputBuf.data(), 0);
 +
-+
-+	[[maybe_unused]] const size_t ipaControlsBufSize = readPOD<uint32_t>(_ipcOutputBuf.data(), 4);
-+	[[maybe_unused]] const size_t ccmEnabledBufSize = readPOD<uint32_t>(_ipcOutputBuf.data(), 8);
-+	[[maybe_unused]] const size_t lscEnabledBufSize = readPOD<uint32_t>(_ipcOutputBuf.data(), 12);
++	const size_t outputSize = _ipcOutputBuf.data().size();
++	const size_t ipaControlsBufSize = readPOD<uint32_t>(_ipcOutputBuf.data(), 4);
++	const size_t ccmEnabledBufSize = readPOD<uint32_t>(_ipcOutputBuf.data(), 8);
++	const size_t lscEnabledBufSize = readPOD<uint32_t>(_ipcOutputBuf.data(), 12);
++	size_t remaining = outputSize - 16;
++	if (ipaControlsBufSize > remaining) {
++		LOG(IPAProxy, Error) << "Invalid init response IPA controls size";
++		return -EINVAL;
++	}
++	remaining -= ipaControlsBufSize;
++	if (ccmEnabledBufSize > remaining) {
++		LOG(IPAProxy, Error) << "Invalid init response CCM flag size";
++		return -EINVAL;
++	}
++	remaining -= ccmEnabledBufSize;
++	if (lscEnabledBufSize != remaining) {
++		LOG(IPAProxy, Error) << "Invalid init response LSC flag size";
++		return -EINVAL;
++	}
 +
 +	const size_t ipaControlsStart = 16;
 +	const size_t ccmEnabledStart = ipaControlsStart + ipaControlsBufSize;
@@ -1090,7 +1110,7 @@ index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef7
 +                *lscEnabled =
 +                IPADataSerializer<bool>::deserialize(
 +                	_ipcOutputBuf.data().cbegin() + lscEnabledStart,
-+                	_ipcOutputBuf.data().cend());
++					_ipcOutputBuf.data().cbegin() + lscEnabledStart + lscEnabledBufSize);
 +	}
 +
 +
@@ -1336,8 +1356,19 @@ index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef7
 +	[[maybe_unused]] const std::vector<SharedFD> &fds)
 +{
 +
-+	[[maybe_unused]] const size_t frameBufSize = readPOD<uint32_t>(data, 0, data + dataSize);
-+	[[maybe_unused]] const size_t metadataBufSize = readPOD<uint32_t>(data, 4, data + dataSize);
++	if (dataSize < 8) {
++		LOG(IPAProxy, Error) << "Invalid metadata response header";
++		return;
++	}
++
++	const size_t frameBufSize = readPOD<uint32_t>(data, 0, data + dataSize);
++	const size_t metadataBufSize = readPOD<uint32_t>(data, 4, data + dataSize);
++	const size_t payloadSize = dataSize - 8;
++	if (frameBufSize != sizeof(uint32_t) || frameBufSize > payloadSize ||
++	    metadataBufSize != payloadSize - frameBufSize) {
++		LOG(IPAProxy, Error) << "Invalid metadata response payload sizes";
++		return;
++	}
 +
 +	const size_t frameStart = 8;
 +	const size_t metadataStart = frameStart + frameBufSize;
