@@ -2898,6 +2898,16 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.c
 diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_worker.cpp.tmpl b/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_worker.cpp.tmpl
 --- a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_worker.cpp.tmpl
 +++ b/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_worker.cpp.tmpl
+@@ -81,4 +81,8 @@
+ 		case {{cmd_enum_name}}::Exit: {
++			if (!_ipcMessage.data().empty() || !_ipcMessage.fds().empty()) {
++				LOG({{proxy_worker_name}}, Error) << "Unexpected IPC payload for Exit";
++				break;
++			}
+ 			exit_ = true;
+ 			break;
+ 		}
+
 @@ -86,6 +86,35 @@
  			controlSerializer_.reset();
  {%- endif %}
