@@ -2844,3 +2844,248 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl b/
  		return ret;
  	}
  {%- endmacro %}
+
+diff --git a/test/serialization/generated_serializer/generated_serializer_test.cpp b/test/serialization/generated_serializer/generated_serializer_test.cpp
+--- a/test/serialization/generated_serializer/generated_serializer_test.cpp
++++ b/test/serialization/generated_serializer/generated_serializer_test.cpp
+@@ -6,8 +6,10 @@
+  */
+ 
+ #include <algorithm>
++#include <fcntl.h>
+ #include <iostream>
+ #include <tuple>
++#include <unistd.h>
+ #include <vector>
+ 
+ #include "test.h"
+@@ -124,10 +126,205 @@
+ 		TEST_SCOPED_ENUM_EQUALITY(v[1], w[1], e);
+ 		TEST_SCOPED_ENUM_EQUALITY(v[1], w[1], f);
+ 
++		if (testCoreSerializers() != TestPass)
++			return TestFail;
++
+ 		return TestPass;
+ 	}
+ 
+ private:
++	int testCoreSerializers()
++	{
++		std::vector<uint8_t> data;
++		std::vector<SharedFD> fds;
++
++		/* Empty strings are valid members of generated core structs. */
++		libcamera::IPASettings settings{};
++		settings.configurationFile = "";
++		settings.sensorModel = "homestar";
++
++		std::tie(data, fds) = IPADataSerializer<libcamera::IPASettings>::serialize(settings);
++		libcamera::IPASettings settingsOut =
++			IPADataSerializer<libcamera::IPASettings>::deserialize(data, fds);
++		if (settingsOut.configurationFile != settings.configurationFile ||
++		    settingsOut.sensorModel != settings.sensorModel)
++			return TestFail;
++
++		data.push_back(0xa5);
++		settingsOut = IPADataSerializer<libcamera::IPASettings>::deserialize(data, fds);
++		if (!settingsOut.configurationFile.empty() || !settingsOut.sensorModel.empty()) {
++			cerr << "IPASettings accepted trailing data" << endl;
++			return TestFail;
++		}
++
++		/* Exercise nested Rectangle and Size serializers in core.mojom. */
++		libcamera::IPACameraSensorInfo sensor{};
++		sensor.model = "test-sensor";
++		sensor.bitsPerPixel = 10;
++		sensor.cfaPattern = 1;
++		sensor.pixelArrayArea = Rectangle(0, 0, 4032, 3024);
++		sensor.activeArea = Rectangle(8, 8, 4016, 3008);
++		sensor.analogCrop = Rectangle(16, 16, 4000, 3000);
++		sensor.outputSize = Size(2000, 1500);
++		sensor.pixelRate = 123456789;
++		sensor.minLineLength = 2100;
++		sensor.maxLineLength = 2200;
++		sensor.minFrameLength = 1550;
++		sensor.maxFrameLength = 1600;
++
++		std::tie(data, fds) =
++			IPADataSerializer<libcamera::IPACameraSensorInfo>::serialize(sensor);
++		libcamera::IPACameraSensorInfo sensorOut =
++			IPADataSerializer<libcamera::IPACameraSensorInfo>::deserialize(data, fds);
++		if (sensorOut.model != sensor.model ||
++		    sensorOut.bitsPerPixel != sensor.bitsPerPixel ||
++		    sensorOut.cfaPattern != sensor.cfaPattern ||
++		    sensorOut.pixelArrayArea.x != sensor.pixelArrayArea.x ||
++		    sensorOut.pixelArrayArea.y != sensor.pixelArrayArea.y ||
++		    sensorOut.pixelArrayArea.width != sensor.pixelArrayArea.width ||
++		    sensorOut.pixelArrayArea.height != sensor.pixelArrayArea.height ||
++		    sensorOut.activeArea.x != sensor.activeArea.x ||
++		    sensorOut.activeArea.y != sensor.activeArea.y ||
++		    sensorOut.activeArea.width != sensor.activeArea.width ||
++		    sensorOut.activeArea.height != sensor.activeArea.height ||
++		    sensorOut.analogCrop.x != sensor.analogCrop.x ||
++		    sensorOut.analogCrop.y != sensor.analogCrop.y ||
++		    sensorOut.analogCrop.width != sensor.analogCrop.width ||
++		    sensorOut.analogCrop.height != sensor.analogCrop.height ||
++		    sensorOut.outputSize.width != sensor.outputSize.width ||
++		    sensorOut.outputSize.height != sensor.outputSize.height ||
++		    sensorOut.pixelRate != sensor.pixelRate ||
++		    sensorOut.minLineLength != sensor.minLineLength ||
++		    sensorOut.maxLineLength != sensor.maxLineLength ||
++		    sensorOut.minFrameLength != sensor.minFrameLength ||
++		    sensorOut.maxFrameLength != sensor.maxFrameLength) {
++			cerr << "IPACameraSensorInfo round-trip mismatch" << endl;
++			return TestFail;
++		}
++
++		data.push_back(0x5a);
++		sensorOut = IPADataSerializer<libcamera::IPACameraSensorInfo>::deserialize(data, fds);
++		if (!sensorOut.model.empty() || sensorOut.bitsPerPixel || sensorOut.pixelRate) {
++			cerr << "IPACameraSensorInfo accepted trailing data" << endl;
++			return TestFail;
++		}
++
++		/* Exercise the generated direct-SharedFD field path. */
++		int rawFd = open("/dev/null", O_RDONLY | O_CLOEXEC);
++		if (rawFd < 0)
++			return TestFail;
++
++		ipa::test::TestFDStruct fdStruct{};
++		fdStruct.fd = SharedFD(rawFd);
++		close(rawFd);
++
++		std::tie(data, fds) =
++			IPADataSerializer<ipa::test::TestFDStruct>::serialize(fdStruct);
++		if (fds.size() != 1)
++			return TestFail;
++
++		ipa::test::TestFDStruct fdStructOut =
++			IPADataSerializer<ipa::test::TestFDStruct>::deserialize(data, fds);
++		if (!fdStructOut.fd.isValid()) {
++			cerr << "TestFDStruct failed to restore a valid FD" << endl;
++			return TestFail;
++		}
++
++		std::vector<uint8_t> invalidFlagData = data;
++		if (invalidFlagData.size() != sizeof(uint32_t))
++			return TestFail;
++		invalidFlagData[0] = 2;
++		fdStructOut =
++			IPADataSerializer<ipa::test::TestFDStruct>::deserialize(invalidFlagData, fds);
++		if (fdStructOut.fd.isValid()) {
++			cerr << "TestFDStruct accepted an invalid FD validity flag" << endl;
++			return TestFail;
++		}
++
++		std::vector<SharedFD> noFds;
++		fdStructOut = IPADataSerializer<ipa::test::TestFDStruct>::deserialize(data, noFds);
++		if (fdStructOut.fd.isValid()) {
++			cerr << "TestFDStruct accepted a missing FD" << endl;
++			return TestFail;
++		}
++
++		ipa::test::TestFDStruct emptyFdStruct{};
++		std::vector<SharedFD> extraFds;
++		rawFd = open("/dev/null", O_RDONLY | O_CLOEXEC);
++		if (rawFd < 0)
++			return TestFail;
++		extraFds.emplace_back(rawFd);
++		close(rawFd);
++		std::tie(data, fds) =
++			IPADataSerializer<ipa::test::TestFDStruct>::serialize(emptyFdStruct);
++		fdStructOut =
++			IPADataSerializer<ipa::test::TestFDStruct>::deserialize(data, extraFds);
++		if (fdStructOut.fd.isValid()) {
++			cerr << "TestFDStruct accepted an unexpected FD" << endl;
++			return TestFail;
++		}
++
++		/* Exercise the core IPABuffer array<FrameBuffer::Plane> FD path. */
++		rawFd = open("/dev/null", O_RDONLY | O_CLOEXEC);
++		if (rawFd < 0)
++			return TestFail;
++
++		libcamera::IPABuffer buffer{};
++		buffer.id = 42;
++		FrameBuffer::Plane plane{};
++		plane.fd = SharedFD(rawFd);
++		close(rawFd);
++		plane.offset = 64;
++		plane.length = 4096;
++		buffer.planes.push_back(plane);
++
++		std::tie(data, fds) = IPADataSerializer<libcamera::IPABuffer>::serialize(buffer);
++		if (fds.size() != 1)
++			return TestFail;
++
++		libcamera::IPABuffer bufferOut =
++			IPADataSerializer<libcamera::IPABuffer>::deserialize(data, fds);
++		if (bufferOut.id != buffer.id || bufferOut.planes.size() != 1 ||
++		    !bufferOut.planes[0].fd.isValid() ||
++		    bufferOut.planes[0].offset != plane.offset ||
++		    bufferOut.planes[0].length != plane.length) {
++			cerr << "IPABuffer FD-array round-trip mismatch" << endl;
++			return TestFail;
++		}
++
++		std::vector<SharedFD> missingPlaneFds;
++		bufferOut =
++			IPADataSerializer<libcamera::IPABuffer>::deserialize(data, missingPlaneFds);
++		if (bufferOut.id || !bufferOut.planes.empty()) {
++			cerr << "IPABuffer accepted a missing plane FD" << endl;
++			return TestFail;
++		}
++
++		std::vector<SharedFD> extraPlaneFds = fds;
++		rawFd = open("/dev/null", O_RDONLY | O_CLOEXEC);
++		if (rawFd < 0)
++			return TestFail;
++		extraPlaneFds.emplace_back(rawFd);
++		close(rawFd);
++		bufferOut =
++			IPADataSerializer<libcamera::IPABuffer>::deserialize(data, extraPlaneFds);
++		if (bufferOut.id || !bufferOut.planes.empty()) {
++			cerr << "IPABuffer accepted an unexpected plane FD" << endl;
++			return TestFail;
++		}
++
++		std::vector<uint8_t> trailingBufferData = data;
++		trailingBufferData.push_back(0xff);
++		bufferOut =
++			IPADataSerializer<libcamera::IPABuffer>::deserialize(trailingBufferData, fds);
++		if (bufferOut.id || !bufferOut.planes.empty()) {
++			cerr << "IPABuffer accepted trailing data" << endl;
++			return TestFail;
++		}
++
++		return TestPass;
++	}
++
+ 	bool equals(const map<string, string> &lhs, const map<string, string> &rhs)
+ 	{
+ 		bool eq = lhs.size() == rhs.size() &&
+
+diff --git a/test/serialization/generated_serializer/include/libcamera/ipa/test.mojom b/test/serialization/generated_serializer/include/libcamera/ipa/test.mojom
+--- a/test/serialization/generated_serializer/include/libcamera/ipa/test.mojom
++++ b/test/serialization/generated_serializer/include/libcamera/ipa/test.mojom
+@@ -2,6 +2,8 @@
+ 
+ module ipa.test;
+ 
++import "include/libcamera/ipa/core.mojom";
++
+ enum IPAOperationCode {
+ 	IPAOperationNone,
+ 	IPAOperationInit,
+@@ -18,6 +20,10 @@
+ 
+ struct IPASettings {};
+ 
++struct TestFDStruct {
++	libcamera.SharedFD fd;
++};
++
+ struct TestStruct {
+ 	map<string, string> m;
+ 	array<string> a;
