@@ -1661,7 +1661,7 @@ diff --git a/src/libcamera/ipa_data_serializer.cpp b/src/libcamera/ipa_data_seri
 +	const size_t payloadSize = std::distance(it, dataEnd);
 +	if (!listDataSize || infoDataSize > payloadSize ||
 +	    listDataSize > payloadSize - infoDataSize ||
-+	    infoDataSize + listDataSize != payloadSize)
++	    static_cast<size_t>(infoDataSize) + listDataSize != payloadSize)
 -	if (infoDataSize + listDataSize < infoDataSize ||
 -	    static_cast<uint32_t>(std::distance(it, dataEnd)) < infoDataSize + listDataSize)
  		return {};
