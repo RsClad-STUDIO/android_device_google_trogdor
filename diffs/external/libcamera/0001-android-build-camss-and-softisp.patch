@@ -3021,7 +3021,7 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl b/
  	}
  {%- endmacro %}
 
-@@ -247,18 +251,28 @@
+@@ -247,19 +251,27 @@
  {%- macro deserializer_fd_simple(struct) %}
  	static {{struct|name_full}}
  	deserialize(std::vector<uint8_t> &data,
