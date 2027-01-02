@@ -50,7 +50,10 @@ ndk::ScopedAStatus BootControl::getSnapshotMergeStatus(MergeStatus* out) {
 }
 
 ndk::ScopedAStatus BootControl::getSuffix(int32_t slot, std::string* out) {
-    if (!IsOnlySlot(slot)) return InvalidSlot(slot);
+    if (!IsOnlySlot(slot)) {
+        out->clear();
+        return ndk::ScopedAStatus::ok();
+    }
     *out = kOnlySuffix;
     return ndk::ScopedAStatus::ok();
 }
