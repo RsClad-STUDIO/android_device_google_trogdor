@@ -1465,14 +1465,16 @@ index ea3765521c7ac3186f4e603aeb843b6c90b98787..b189bc78bc27d5232eb035236300e797
 diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamera/internal/ipa_data_serializer.h
 --- a/include/libcamera/internal/ipa_data_serializer.h
 +++ b/include/libcamera/internal/ipa_data_serializer.h
-@@ -44,9 +44,14 @@
+@@ -42,13 +42,18 @@
+ template<typename T,
+ 	 std::enable_if_t<std::is_arithmetic_v<T>> * = nullptr>
  T readPOD(std::vector<uint8_t>::const_iterator it, size_t pos,
  	  std::vector<uint8_t>::const_iterator end)
  {
-+	const auto available = end - it;
++	const auto available = std::distance(it, end);
 +	if (available < 0 || pos > static_cast<size_t>(available) ||
 +	    sizeof(T) > static_cast<size_t>(available) - pos) {
-+		LOG(IPADataSerializer, Error) << "Not enough data to read POD";
++		LOG(IPADataSerializer, Error) << "Truncated POD in IPA data";
 +		return T{};
 +	}
 -	ASSERT(pos + it < end);
@@ -1482,122 +1484,197 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
  	memcpy(&ret, &(*(it + pos)), sizeof(ret));
  
  	return ret;
-@@ -156,26 +161,44 @@
- 					  [[maybe_unused]] std::vector<SharedFD>::const_iterator fdsEnd,
+ }
+ 
+@@ -136,48 +141,62 @@
+ 		return deserialize(data.cbegin(), data.cend(), cs);
+ 	}
+ 
+ 	static std::vector<V> deserialize(std::vector<uint8_t>::const_iterator dataBegin,
+ 					  std::vector<uint8_t>::const_iterator dataEnd,
++					  std::vector<SharedFD>::const_iterator fdsBegin,
++					  std::vector<SharedFD>::const_iterator fdsEnd,
  					  ControlSerializer *cs = nullptr)
  	{
-+		const auto dataSize = dataEnd - dataBegin;
-+		if (dataSize < 4)
++		const auto dataSize = std::distance(dataBegin, dataEnd);
++		const auto fdSize = std::distance(fdsBegin, fdsEnd);
++		if (dataSize < 4 || fdSize < 0) {
++			LOG(IPADataSerializer, Error) << "Invalid vector header or FD range";
 +			return {};
-+
- 		uint32_t vecLen = readPOD<uint32_t>(dataBegin, 0, dataEnd);
-+		if (vecLen > static_cast<size_t>(dataSize - 4) / 8)
++		}
+-		std::vector<SharedFD> fds;
+-		return deserialize(dataBegin, dataEnd, fds.cbegin(), fds.cend(), cs);
+-	}
+ 
++		const uint32_t vecLen = readPOD<uint32_t>(dataBegin, 0, dataEnd);
++		/* Every element requires at least its two 32-bit size fields. */
++		if (vecLen > (static_cast<size_t>(dataSize) - 4) / 8) {
++			LOG(IPADataSerializer, Error) << "Vector element count exceeds payload";
 +			return {};
-+
++		}
+-	static std::vector<V> deserialize(std::vector<uint8_t> &data, std::vector<SharedFD> &fds,
+-					  ControlSerializer *cs = nullptr)
+-	{
+-		return deserialize(data.cbegin(), data.cend(), fds.cbegin(), fds.cend(), cs);
+-	}
+ 
 +		std::vector<V> ret;
 +		ret.reserve(vecLen);
++		auto dataIter = dataBegin + 4;
++		auto fdIter = fdsBegin;
+-	static std::vector<V> deserialize(std::vector<uint8_t>::const_iterator dataBegin,
+-					  std::vector<uint8_t>::const_iterator dataEnd,
+-					  std::vector<SharedFD>::const_iterator fdsBegin,
+-					  [[maybe_unused]] std::vector<SharedFD>::const_iterator fdsEnd,
+-					  ControlSerializer *cs = nullptr)
+-	{
+-		uint32_t vecLen = readPOD<uint32_t>(dataBegin, 0, dataEnd);
 -		std::vector<V> ret(vecLen);
- 
- 		std::vector<uint8_t>::const_iterator dataIter = dataBegin + 4;
- 		std::vector<SharedFD>::const_iterator fdIter = fdsBegin;
+-
+-		std::vector<uint8_t>::const_iterator dataIter = dataBegin + 4;
+-		std::vector<SharedFD>::const_iterator fdIter = fdsBegin;
  		for (uint32_t i = 0; i < vecLen; i++) {
-+			if (dataEnd - dataIter < 8)
++			const auto remaining = std::distance(dataIter, dataEnd);
++			if (remaining < 8) {
++				LOG(IPADataSerializer, Error) << "Truncated vector element header";
 +				return {};
-+
- 			uint32_t sizeofData = readPOD<uint32_t>(dataIter, 0, dataEnd);
- 			uint32_t sizeofFds = readPOD<uint32_t>(dataIter, 4, dataEnd);
++			}
++			const uint32_t sizeofData = readPOD<uint32_t>(dataIter, 0, dataEnd);
++			const uint32_t sizeofFds = readPOD<uint32_t>(dataIter, 4, dataEnd);
+-			uint32_t sizeofData = readPOD<uint32_t>(dataIter, 0, dataEnd);
+-			uint32_t sizeofFds = readPOD<uint32_t>(dataIter, 4, dataEnd);
  			dataIter += 8;
  
-+			if (sizeofData > static_cast<size_t>(dataEnd - dataIter) ||
-+			    sizeofFds > static_cast<size_t>(fdsEnd - fdIter))
++			if (sizeofData > static_cast<size_t>(std::distance(dataIter, dataEnd)) ||
++			    sizeofFds > static_cast<size_t>(std::distance(fdIter, fdsEnd))) {
++				LOG(IPADataSerializer, Error) << "Vector element exceeds remaining data or FDs";
 +				return {};
-+
-+			ret.emplace_back(IPADataSerializer<V>::deserialize(dataIter,
-+									 dataIter + sizeofData,
-+									 fdIter,
-+									 fdIter + sizeofFds,
-+									 cs));
++			}
 -			ret[i] = IPADataSerializer<V>::deserialize(dataIter,
 -								   dataIter + sizeofData,
 -								   fdIter,
 -								   fdIter + sizeofFds,
 -								   cs);
  
++			ret.push_back(IPADataSerializer<V>::deserialize(dataIter,
++									 dataIter + sizeofData,
++									 fdIter,
++									 fdIter + sizeofFds,
++									 cs));
  			dataIter += sizeofData;
  			fdIter += sizeofFds;
  		}
  
-+		if (dataIter != dataEnd || fdIter != fdsEnd)
++		if (dataIter != dataEnd || fdIter != fdsEnd) {
++			LOG(IPADataSerializer, Error) << "Trailing vector serialization data";
 +			return {};
++		}
 +
  		return ret;
  	}
  };
-@@ -262,40 +285,60 @@
- 					  [[maybe_unused]] std::vector<SharedFD>::const_iterator fdsEnd,
+ 
+ /*
+@@ -242,60 +261,60 @@
+ 		return deserialize(data.cbegin(), data.cend(), cs);
+ 	}
+ 
+ 	static std::map<K, V> deserialize(std::vector<uint8_t>::const_iterator dataBegin,
+ 					  std::vector<uint8_t>::const_iterator dataEnd,
++					  std::vector<SharedFD>::const_iterator fdsBegin,
++					  std::vector<SharedFD>::const_iterator fdsEnd,
  					  ControlSerializer *cs = nullptr)
  	{
-+		const auto dataSize = dataEnd - dataBegin;
-+		if (dataSize < 4)
++		const auto dataSize = std::distance(dataBegin, dataEnd);
++		const auto fdSize = std::distance(fdsBegin, fdsEnd);
++		if (dataSize < 4 || fdSize < 0) {
++			LOG(IPADataSerializer, Error) << "Invalid map header or FD range";
 +			return {};
--		std::map<K, V> ret;
++		}
+-		std::vector<SharedFD> fds;
+-		return deserialize(dataBegin, dataEnd, fds.cbegin(), fds.cend(), cs);
+-	}
  
- 		uint32_t mapLen = readPOD<uint32_t>(dataBegin, 0, dataEnd);
-+		if (mapLen > static_cast<size_t>(dataSize - 4) / 16)
++		const uint32_t mapLen = readPOD<uint32_t>(dataBegin, 0, dataEnd);
++		/* Every pair requires at least two eight-byte element headers. */
++		if (mapLen > (static_cast<size_t>(dataSize) - 4) / 16) {
++			LOG(IPADataSerializer, Error) << "Map pair count exceeds payload";
 +			return {};
++		}
+-	static std::map<K, V> deserialize(std::vector<uint8_t> &data, std::vector<SharedFD> &fds,
+-					  ControlSerializer *cs = nullptr)
+-	{
+-		return deserialize(data.cbegin(), data.cend(), fds.cbegin(), fds.cend(), cs);
+-	}
  
-+		std::map<K, V> ret;
- 		std::vector<uint8_t>::const_iterator dataIter = dataBegin + 4;
- 		std::vector<SharedFD>::const_iterator fdIter = fdsBegin;
- 		for (uint32_t i = 0; i < mapLen; i++) {
-+			if (dataEnd - dataIter < 8)
-+				return {};
-+
- 			uint32_t sizeofData = readPOD<uint32_t>(dataIter, 0, dataEnd);
- 			uint32_t sizeofFds = readPOD<uint32_t>(dataIter, 4, dataEnd);
- 			dataIter += 8;
-+			if (sizeofData > static_cast<size_t>(dataEnd - dataIter) ||
-+			    sizeofFds > static_cast<size_t>(fdsEnd - fdIter))
-+				return {};
- 
- 			K key = IPADataSerializer<K>::deserialize(dataIter,
- 								  dataIter + sizeofData,
- 								  fdIter,
- 								  fdIter + sizeofFds,
- 								  cs);
+-	static std::map<K, V> deserialize(std::vector<uint8_t>::const_iterator dataBegin,
+-					  std::vector<uint8_t>::const_iterator dataEnd,
+-					  std::vector<SharedFD>::const_iterator fdsBegin,
+-					  [[maybe_unused]] std::vector<SharedFD>::const_iterator fdsEnd,
+-					  ControlSerializer *cs = nullptr)
+-	{
+ 		std::map<K, V> ret;
++		auto dataIter = dataBegin + 4;
++		auto fdIter = fdsBegin;
 -
- 			dataIter += sizeofData;
- 			fdIter += sizeofFds;
-+
-+			if (dataEnd - dataIter < 8)
-+				return {};
-+
- 			sizeofData = readPOD<uint32_t>(dataIter, 0, dataEnd);
- 			sizeofFds = readPOD<uint32_t>(dataIter, 4, dataEnd);
- 			dataIter += 8;
-+			if (sizeofData > static_cast<size_t>(dataEnd - dataIter) ||
-+			    sizeofFds > static_cast<size_t>(fdsEnd - fdIter))
-+				return {};
+-		uint32_t mapLen = readPOD<uint32_t>(dataBegin, 0, dataEnd);
+-
+-		std::vector<uint8_t>::const_iterator dataIter = dataBegin + 4;
+-		std::vector<SharedFD>::const_iterator fdIter = fdsBegin;
+ 		for (uint32_t i = 0; i < mapLen; i++) {
++			auto readElement = [&](auto &value) {
++				if (std::distance(dataIter, dataEnd) < 8)
++					return false;
++				const uint32_t dataLength = readPOD<uint32_t>(dataIter, 0, dataEnd);
++				const uint32_t fdLength = readPOD<uint32_t>(dataIter, 4, dataEnd);
++				dataIter += 8;
++				if (dataLength > static_cast<size_t>(std::distance(dataIter, dataEnd)) ||
++				    fdLength > static_cast<size_t>(std::distance(fdIter, fdsEnd)))
++					return false;
++				value = IPADataSerializer<std::decay_t<decltype(value)>>::deserialize(
++					dataIter, dataIter + dataLength, fdIter, fdIter + fdLength, cs);
++				dataIter += dataLength;
++				fdIter += fdLength;
++				return true;
++			};
+-			uint32_t sizeofData = readPOD<uint32_t>(dataIter, 0, dataEnd);
+-			uint32_t sizeofFds = readPOD<uint32_t>(dataIter, 4, dataEnd);
+-			dataIter += 8;
  
-+			V value = IPADataSerializer<V>::deserialize(dataIter,
-+								   dataIter + sizeofData,
-+								   fdIter,
-+								   fdIter + sizeofFds,
-+								   cs);
++			K key{};
++			V value{};
++			if (!readElement(key) || !readElement(value)) {
++				LOG(IPADataSerializer, Error) << "Truncated map element";
++				return {};
++			}
++			ret.insert({ std::move(key), std::move(value) });
++		}
+-			K key = IPADataSerializer<K>::deserialize(dataIter,
+-								  dataIter + sizeofData,
+-								  fdIter,
+-								  fdIter + sizeofFds,
+-								  cs);
+ 
++		if (dataIter != dataEnd || fdIter != fdsEnd) {
++			LOG(IPADataSerializer, Error) << "Trailing map serialization data";
++			return {};
+-			dataIter += sizeofData;
+-			fdIter += sizeofFds;
+-			sizeofData = readPOD<uint32_t>(dataIter, 0, dataEnd);
+-			sizeofFds = readPOD<uint32_t>(dataIter, 4, dataEnd);
+-			dataIter += 8;
+-
 -			const V value = IPADataSerializer<V>::deserialize(dataIter,
 -									  dataIter + sizeofData,
 -									  fdIter,
 -									  fdIter + sizeofFds,
 -									  cs);
- 			ret.insert({ key, value });
- 
- 			dataIter += sizeofData;
- 			fdIter += sizeofFds;
+-			ret.insert({ key, value });
+-
+-			dataIter += sizeofData;
+-			fdIter += sizeofFds;
  		}
  
-+		if (dataIter != dataEnd || fdIter != fdsEnd)
-+			return {};
-+
  		return ret;
  	}
  };
