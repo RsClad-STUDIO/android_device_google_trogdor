@@ -2749,3 +2749,86 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_w
  {% for param in method|method_param_outputs %}
  			{{param|name}} {{param.mojom_name}};
  {% endfor %}
+
+diff --git a/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl b/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl
+--- a/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl
++++ b/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl
+@@ -91,20 +91,23 @@
+ 	{%- set field_size = (field|bit_width|int / 8)|int %}
+ 		{{- check_data_size(field_size, 'dataSize', field.mojom_name, 'data')}}
+ 		ret.{{field.mojom_name}} = IPADataSerializer<{{field|name_full}}>::deserialize(m, m + {{field_size}});
+-	{%- if not loop.last %}
+ 		m += {{field_size}};
+ 		dataSize -= {{field_size}};
+-	{%- endif %}
+ {% elif field|is_fd %}
+ 	{%- set field_size = 4 %}
+ 		{{- check_data_size(field_size, 'dataSize', field.mojom_name, 'data')}}
++		const uint32_t {{field.mojom_name}}Valid = readPOD<uint32_t>(m, 0, dataEnd);
++		if ({{field.mojom_name}}Valid > 1) {
++			LOG(IPADataSerializer, Error) << "Invalid SharedFD validity flag for " << "{{field.mojom_name}}";
++			return ret;
++		}
++		const size_t {{field.mojom_name}}FdsSize = {{field.mojom_name}}Valid ? 1 : 0;
++		{{- check_data_size(field.mojom_name + 'FdsSize', 'fdsSize', field.mojom_name, 'fds')}}
++		ret.{{field.mojom_name}} = IPADataSerializer<{{field|name}}>::deserialize(m, m + {{field_size}}, n, n + {{field.mojom_name}}FdsSize, cs);
+-		ret.{{field.mojom_name}} = IPADataSerializer<{{field|name}}>::deserialize(m, m + {{field_size}}, n, n + 1, cs);
+-	{%- if not loop.last %}
+ 		m += {{field_size}};
+ 		dataSize -= {{field_size}};
++		n += {{field.mojom_name}}FdsSize;
++		fdsSize -= {{field.mojom_name}}FdsSize;
+-		n += ret.{{field.mojom_name}}.isValid() ? 1 : 0;
+-		fdsSize -= ret.{{field.mojom_name}}.isValid() ? 1 : 0;
+-	{%- endif %}
+ {% elif field|is_controls %}
+ 	{%- set field_size = 4 %}
+ 		{{- check_data_size(field_size, 'dataSize', field.mojom_name + 'Size', 'data')}}
+@@ -116,10 +119,8 @@
+ 		if ({{field.mojom_name}}Size > 0)
+ 			ret.{{field.mojom_name}} =
+ 				IPADataSerializer<{{field|name}}>::deserialize(m, m + {{field.mojom_name}}Size, cs);
+-	{%- if not loop.last %}
+ 		m += {{field_size}};
+ 		dataSize -= {{field_size}};
+-	{%- endif %}
+ {% elif field|is_plain_struct or field|is_array or field|is_map or field|is_str %}
+ 	{%- set field_size = 4 %}
+ 		{{- check_data_size(field_size, 'dataSize', field.mojom_name + 'Size', 'data')}}
+@@ -148,14 +149,12 @@
+ 	{%- else %}
+ 			IPADataSerializer<{{field|name_full}}>::deserialize(m, m + {{field.mojom_name}}Size, cs);
+ 	{%- endif %}
+-	{%- if not loop.last %}
+ 		m += {{field_size}};
+ 		dataSize -= {{field_size}};
+ 	{%- if field|has_fd %}
+ 		n += {{field.mojom_name}}FdsSize;
+ 		fdsSize -= {{field.mojom_name}}FdsSize;
+ 	{%- endif %}
+-	{%- endif %}
+ {% else %}
+ 		/* Unknown deserialization for {{field.mojom_name}}. */
+ {%- endif %}
+@@ -233,6 +232,10 @@
+ {%- for field in struct.fields -%}
+ {{deserializer_field(field, loop)}}
+ {%- endfor %}
++		if (dataSize || fdsSize) {
++			LOG(IPADataSerializer, Error) << "Trailing data or FDs in " << "{{struct|name}}";
++			return {};
++		}
+ 		return ret;
+ 	}
+ {%- endmacro %}
+@@ -300,6 +303,10 @@
+ {%- for field in struct.fields -%}
+ {{deserializer_field(field, loop)}}
+ {%- endfor %}
++		if (dataSize) {
++			LOG(IPADataSerializer, Error) << "Trailing data in " << "{{struct|name}}";
++			return {};
++		}
+ 		return ret;
+ 	}
+ {%- endmacro %}
