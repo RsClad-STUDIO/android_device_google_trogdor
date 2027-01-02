@@ -1488,9 +1488,7 @@ index ea3765521c7ac3186f4e603aeb843b6c90b98787..b189bc78bc27d5232eb035236300e797
 diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamera/internal/ipa_data_serializer.h
 --- a/include/libcamera/internal/ipa_data_serializer.h
 +++ b/include/libcamera/internal/ipa_data_serializer.h
-@@ -42,13 +42,18 @@
- template<typename T,
- 	 std::enable_if_t<std::is_arithmetic_v<T>> * = nullptr>
+@@ -44,9 +44,14 @@
  T readPOD(std::vector<uint8_t>::const_iterator it, size_t pos,
  	  std::vector<uint8_t>::const_iterator end)
  {
@@ -1507,11 +1505,50 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
  	memcpy(&ret, &(*(it + pos)), sizeof(ret));
  
  	return ret;
- }
+@@ -84,6 +89,34 @@
+ 			     ControlSerializer *cs = nullptr);
+ };
  
-@@ -136,48 +141,62 @@
- 		return deserialize(data.cbegin(), data.cend(), cs);
- 	}
++template<typename T, typename = void>
++struct IPADataSerializerHasFD : std::false_type {};
++
++template<typename T>
++struct IPADataSerializerHasFD<T, std::void_t<decltype(IPADataSerializer<T>::hasFd)>>
++	: std::bool_constant<IPADataSerializer<T>::hasFd> {};
++
++template<>
++struct IPADataSerializerHasFD<SharedFD> : std::true_type {};
++
++template<>
++struct IPADataSerializerHasFD<FrameBuffer::Plane> : std::true_type {};
++
++template<typename T, typename = void>
++struct IPADataSerializerFixedSize : std::integral_constant<size_t, 0> {};
++
++template<typename T>
++struct IPADataSerializerFixedSize<T, std::enable_if_t<std::is_arithmetic_v<T>>>
++	: std::integral_constant<size_t, sizeof(T)> {};
++
++template<typename T>
++struct IPADataSerializerFixedSize<T, std::enable_if_t<std::is_enum_v<T>>>
++	: std::integral_constant<size_t, sizeof(uint32_t)> {};
++
++template<typename E>
++struct IPADataSerializerFixedSize<Flags<E>, void>
++	: std::integral_constant<size_t, sizeof(uint32_t)> {};
++
+ #ifndef __DOXYGEN__
+ 
+ /*
+@@ -103,6 +136,7 @@
+ class IPADataSerializer<std::vector<V>>
+ {
+ public:
++	static constexpr bool hasFd = IPADataSerializerHasFD<V>::value;
+ 	static std::tuple<std::vector<uint8_t>, std::vector<SharedFD>>
+ 	serialize(const std::vector<V> &data, ControlSerializer *cs = nullptr)
+ 	{
+@@ -138,44 +172,71 @@
  
  	static std::vector<V> deserialize(std::vector<uint8_t>::const_iterator dataBegin,
  					  std::vector<uint8_t>::const_iterator dataEnd,
@@ -1573,6 +1610,19 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
 +				LOG(IPADataSerializer, Error) << "Vector element exceeds remaining data or FDs";
 +				return {};
 +			}
++
++			if constexpr (IPADataSerializerFixedSize<V>::value != 0) {
++				if (sizeofData != IPADataSerializerFixedSize<V>::value) {
++					LOG(IPADataSerializer, Error) << "Invalid fixed-size vector element";
++					return {};
++				}
++			}
++			if constexpr (!IPADataSerializerHasFD<V>::value) {
++				if (sizeofFds) {
++					LOG(IPADataSerializer, Error) << "Unexpected FDs in vector element";
++					return {};
++				}
++			}
 -			ret[i] = IPADataSerializer<V>::deserialize(dataIter,
 -								   dataIter + sizeofData,
 -								   fdIter,
@@ -1596,11 +1646,16 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
  		return ret;
  	}
  };
- 
- /*
-@@ -242,60 +261,60 @@
- 		return deserialize(data.cbegin(), data.cend(), cs);
- 	}
+@@ -200,6 +261,8 @@
+ class IPADataSerializer<std::map<K, V>>
+ {
+ public:
++	static constexpr bool hasFd = IPADataSerializerHasFD<K>::value ||
++				      IPADataSerializerHasFD<V>::value;
+ 	static std::tuple<std::vector<uint8_t>, std::vector<SharedFD>>
+ 	serialize(const std::map<K, V> &data, ControlSerializer *cs = nullptr)
+ 	{
+@@ -244,56 +307,66 @@
  
  	static std::map<K, V> deserialize(std::vector<uint8_t>::const_iterator dataBegin,
  					  std::vector<uint8_t>::const_iterator dataEnd,
@@ -1654,15 +1709,30 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
 +				if (dataLength > static_cast<size_t>(std::distance(dataIter, dataEnd)) ||
 +				    fdLength > static_cast<size_t>(std::distance(fdIter, fdsEnd)))
 +					return false;
-+				value = IPADataSerializer<std::decay_t<decltype(value)>>::deserialize(
+-			uint32_t sizeofData = readPOD<uint32_t>(dataIter, 0, dataEnd);
+-			uint32_t sizeofFds = readPOD<uint32_t>(dataIter, 4, dataEnd);
+-			dataIter += 8;
+ 
++				using Element = std::decay_t<decltype(value)>;
++				if constexpr (IPADataSerializerFixedSize<Element>::value != 0) {
++					if (dataLength != IPADataSerializerFixedSize<Element>::value)
++						return false;
++				}
++				if constexpr (!IPADataSerializerHasFD<Element>::value) {
++					if (fdLength)
++						return false;
++				}
++				value = IPADataSerializer<Element>::deserialize(
 +					dataIter, dataIter + dataLength, fdIter, fdIter + fdLength, cs);
 +				dataIter += dataLength;
 +				fdIter += fdLength;
 +				return true;
 +			};
--			uint32_t sizeofData = readPOD<uint32_t>(dataIter, 0, dataEnd);
--			uint32_t sizeofFds = readPOD<uint32_t>(dataIter, 4, dataEnd);
--			dataIter += 8;
+-			K key = IPADataSerializer<K>::deserialize(dataIter,
+-								  dataIter + sizeofData,
+-								  fdIter,
+-								  fdIter + sizeofFds,
+-								  cs);
  
 +			K key{};
 +			V value{};
@@ -1672,21 +1742,15 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
 +			}
 +			ret.insert({ std::move(key), std::move(value) });
 +		}
--			K key = IPADataSerializer<K>::deserialize(dataIter,
--								  dataIter + sizeofData,
--								  fdIter,
--								  fdIter + sizeofFds,
--								  cs);
- 
-+		if (dataIter != dataEnd || fdIter != fdsEnd) {
-+			LOG(IPADataSerializer, Error) << "Trailing map serialization data";
-+			return {};
 -			dataIter += sizeofData;
 -			fdIter += sizeofFds;
 -			sizeofData = readPOD<uint32_t>(dataIter, 0, dataEnd);
 -			sizeofFds = readPOD<uint32_t>(dataIter, 4, dataEnd);
 -			dataIter += 8;
--
+ 
++		if (dataIter != dataEnd || fdIter != fdsEnd) {
++			LOG(IPADataSerializer, Error) << "Trailing map serialization data";
++			return {};
 -			const V value = IPADataSerializer<V>::deserialize(dataIter,
 -									  dataIter + sizeofData,
 -									  fdIter,
@@ -1699,8 +1763,6 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
  		}
  
  		return ret;
- 	}
- };
 
 diff --git a/src/libcamera/ipc_unixsocket.cpp b/src/libcamera/ipc_unixsocket.cpp
 --- a/src/libcamera/ipc_unixsocket.cpp
@@ -2425,9 +2487,7 @@ diff --git a/src/libcamera/ipa_data_serializer.cpp b/src/libcamera/ipa_data_seri
 diff --git a/test/serialization/ipa_data_serializer_test.cpp b/test/serialization/ipa_data_serializer_test.cpp
 --- a/test/serialization/ipa_data_serializer_test.cpp
 +++ b/test/serialization/ipa_data_serializer_test.cpp
-@@ -138,10 +138,14 @@
- 
- 		ret = testPod();
+@@ -140,6 +140,10 @@
  		if (ret != TestPass)
  			return ret;
  
@@ -2438,11 +2498,7 @@ diff --git a/test/serialization/ipa_data_serializer_test.cpp b/test/serializatio
  		return TestPass;
  	}
  
- private:
- 	ControlList generateControlList(const ControlInfoMap &infoMap)
-@@ -317,10 +321,51 @@
- 			return TestFail;
- 
+@@ -319,6 +323,68 @@
  		return TestPass;
  	}
  
@@ -2452,7 +2508,10 @@ diff --git a/test/serialization/ipa_data_serializer_test.cpp b/test/serializatio
 +		std::vector<std::vector<uint8_t>> malformedVectors = {
 +			{ 1, 0, 0, 0 },
 +			{ 0xff, 0xff, 0xff, 0xff },
++			{ 1, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
++			  4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
 +			{ 1, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0 },
++			{ 1, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
 +			{ 0, 0, 0, 0, 0xaa },
 +		};
 +		for (auto data : malformedVectors) {
@@ -2468,6 +2527,24 @@ diff --git a/test/serialization/ipa_data_serializer_test.cpp b/test/serializatio
 +		for (auto data : malformedMaps) {
 +			if (!IPADataSerializer<std::map<uint32_t, uint32_t>>::deserialize(data, fds).empty())
 +				return TestFail;
++		}
++
++		/* A map key without FD support must not consume an attached FD. */
++		int rawFd = open("/dev/null", O_RDONLY | O_CLOEXEC);
++		if (rawFd < 0)
++			return TestFail;
++		SharedFD sharedFd(rawFd);
++		close(rawFd);
++		std::vector<SharedFD> unexpectedKeyFds{ sharedFd, sharedFd };
++		std::vector<uint8_t> malformedMapKeyFds = {
++			1, 0, 0, 0,
++			4, 0, 0, 0, 1, 0, 0, 0, 42, 0, 0, 0,
++			4, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0,
++		};
++		if (!IPADataSerializer<std::map<uint32_t, SharedFD>>::deserialize(
++			    malformedMapKeyFds, unexpectedKeyFds).empty()) {
++			cerr << "Map accepted an FD for a non-FD key" << endl;
++			return TestFail;
 +		}
 +
 +		std::vector<uint8_t> shortPod = { 1, 2, 3 };
@@ -2490,8 +2567,6 @@ diff --git a/test/serialization/ipa_data_serializer_test.cpp b/test/serializatio
  	int testPod()
  	{
  		uint32_t u32min = std::numeric_limits<uint32_t>::min();
- 		uint32_t u32max = std::numeric_limits<uint32_t>::max();
- 		uint32_t u32one = 1;
 
 diff --git a/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl b/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl
 --- a/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl
@@ -2759,12 +2834,15 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_w
 diff --git a/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl b/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl
 --- a/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl
 +++ b/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl
-@@ -15,4 +15,4 @@
+@@ -14,7 +14,7 @@
+ 				<< "Failed to deserialize " << "{{name}}"
  				<< ": not enough {{typename}}, expected "
  				<< ({{size}}) << ", got " << ({{dataSize}});
--			return ret;
 +			return {};
+-			return ret;
  		}
+ {%- endmacro %}
+ 
 @@ -91,20 +91,23 @@
  	{%- set field_size = (field|bit_width|int / 8)|int %}
  		{{- check_data_size(field_size, 'dataSize', field.mojom_name, 'data')}}
@@ -2822,7 +2900,15 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl b/
  {% else %}
  		/* Unknown deserialization for {{field.mojom_name}}. */
  {%- endif %}
-@@ -233,6 +232,10 @@
+@@ -169,6 +168,7 @@
+  # \a struct.
+  #}
+ {%- macro serializer(struct) %}
++	static constexpr bool hasFd = {{ 1 if struct|has_fd else 0 }};
+ 	static std::tuple<std::vector<uint8_t>, std::vector<SharedFD>>
+ 	serialize(const {{struct|name_full}} &data,
+ {%- if struct|needs_control_serializer %}
+@@ -233,6 +233,10 @@
  {%- for field in struct.fields -%}
  {{deserializer_field(field, loop)}}
  {%- endfor %}
@@ -2833,7 +2919,7 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl b/
  		return ret;
  	}
  {%- endmacro %}
-@@ -300,6 +303,10 @@
+@@ -300,6 +304,10 @@
  {%- for field in struct.fields -%}
  {{deserializer_field(field, loop)}}
  {%- endfor %}
