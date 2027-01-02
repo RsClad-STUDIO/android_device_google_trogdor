@@ -2926,7 +2926,7 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_w
 +{%- endif %}
 +				break;
 +			}
-++{%- else %}
++{%- else %}
 +			if (!_ipcMessage.data().empty() || !_ipcMessage.fds().empty()) {
 +				LOG({{proxy_worker_name}}, Error) << "Unexpected IPC payload for {{method.mojom_name}}";
 +{%- if not method|is_async %}
