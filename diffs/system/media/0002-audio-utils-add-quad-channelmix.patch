@@ -2,7 +2,7 @@ diff --git a/audio_utils/include/audio_utils/ChannelMix.h b/audio_utils/include/
 index 7a911b927d..0000000000 100644
 --- a/audio_utils/include/audio_utils/ChannelMix.h
 +++ b/audio_utils/include/audio_utils/ChannelMix.h
-@@ -147,6 +147,68 @@
+@@ -147,6 +147,72 @@
              tmp ^= lowestBit;
          }
          return true;
@@ -22,12 +22,16 @@ index 7a911b927d..0000000000 100644
 +            matrix[index][BL] = matrix[index][BR] = 0.f;
 +            switch (lowestBit) {
 +                case AUDIO_CHANNEL_OUT_FRONT_LEFT:
++                case AUDIO_CHANNEL_OUT_TOP_FRONT_LEFT:
++                case AUDIO_CHANNEL_OUT_BOTTOM_FRONT_LEFT:
 +                    matrix[index][FL] = 1.f;
 +                    if constexpr (INPUT_CHANNEL_MASK == AUDIO_CHANNEL_OUT_STEREO) {
 +                        matrix[index][BL] = 1.f;
 +                    }
 +                    break;
 +                case AUDIO_CHANNEL_OUT_FRONT_RIGHT:
++                case AUDIO_CHANNEL_OUT_TOP_FRONT_RIGHT:
++                case AUDIO_CHANNEL_OUT_BOTTOM_FRONT_RIGHT:
 +                    matrix[index][FR] = 1.f;
 +                    if constexpr (INPUT_CHANNEL_MASK == AUDIO_CHANNEL_OUT_STEREO) {
 +                        matrix[index][BR] = 1.f;
@@ -88,7 +92,7 @@ index 4ea5302f36..0000000000 100644
  bool IChannelMix::isOutputChannelMaskSupported(audio_channel_mask_t outputChannelMask) {
      switch (outputChannelMask) {
      case AUDIO_CHANNEL_OUT_STEREO:
-+     case AUDIO_CHANNEL_OUT_QUAD_BACK:
++    case AUDIO_CHANNEL_OUT_QUAD_BACK:
      case AUDIO_CHANNEL_OUT_5POINT1:
      case AUDIO_CHANNEL_OUT_7POINT1:
      case AUDIO_CHANNEL_OUT_7POINT1POINT4:
