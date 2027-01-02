@@ -20,9 +20,9 @@ index ac0d3020c7..0000000000 100644
 +        if (!mIsInput && mCurrAlsaDeviceId.first == 0 && mCurrAlsaDeviceId.second == 1 &&
 +            mConfig.has_value() && mConfig->channels == 4 &&
 +            mConfig->format == PCM_FORMAT_S16_LE) {
-+            auto* samples = static_cast<int16_t*>(buffer);
++            auto* samples = static_cast<std::int16_t*>(buffer);
 +            for (size_t frame = 0; frame < frameCount; ++frame) {
-+                const int16_t frontRight = samples[frame * 4 + 1];
++                const std::int16_t frontRight = samples[frame * 4 + 1];
 +                samples[frame * 4 + 1] = samples[frame * 4 + 2];
 +                samples[frame * 4 + 2] = frontRight;
 +            }
