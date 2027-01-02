@@ -1,8 +1,9 @@
 diff --git a/audio_utils/include/audio_utils/ChannelMix.h b/audio_utils/include/audio_utils/ChannelMix.h
-index 7a911b92..00000000 100644
+index 7a911b927d..0000000000 100644
 --- a/audio_utils/include/audio_utils/ChannelMix.h
 +++ b/audio_utils/include/audio_utils/ChannelMix.h
-@@ -147,6 +147,49 @@ constexpr bool fillChannelMatrix(audio_channel_mask_t INPUT_CHANNEL_MASK,
+@@ -147,6 +147,68 @@
+             tmp ^= lowestBit;
          }
          return true;
 +    } else if constexpr (OUTPUT_CHANNEL_MASK == AUDIO_CHANNEL_OUT_QUAD_BACK) {
@@ -71,10 +72,10 @@ index 7a911b92..00000000 100644
          //   FL  FR  FC  LFE  BL  BR
          size_t index = 0;
 diff --git a/audio_utils/ChannelMix.cpp b/audio_utils/ChannelMix.cpp
-index 4ea5302f..00000000 100644
+index 4ea5302f36..0000000000 100644
 --- a/audio_utils/ChannelMix.cpp
 +++ b/audio_utils/ChannelMix.cpp
-@@ -143,6 +143,8 @@ std::shared_ptr<IChannelMix> IChannelMix::create(audio_channel_mask_t outputChan
+@@ -138,6 +138,8 @@
       switch (outputChannelMask) {
       case AUDIO_CHANNEL_OUT_STEREO:
           return std::make_shared<ChannelMix<AUDIO_CHANNEL_OUT_STEREO>>();
@@ -83,25 +84,27 @@ index 4ea5302f..00000000 100644
       case AUDIO_CHANNEL_OUT_5POINT1:
           return std::make_shared<ChannelMix<AUDIO_CHANNEL_OUT_5POINT1>>();
       case AUDIO_CHANNEL_OUT_7POINT1:
-@@ -156,6 +158,7 @@ bool IChannelMix::isOutputChannelMaskSupported(audio_channel_mask_t outputChanne
+@@ -155,6 +155,7 @@
+ bool IChannelMix::isOutputChannelMaskSupported(audio_channel_mask_t outputChannelMask) {
      switch (outputChannelMask) {
      case AUDIO_CHANNEL_OUT_STEREO:
-+    case AUDIO_CHANNEL_OUT_QUAD_BACK:
++     case AUDIO_CHANNEL_OUT_QUAD_BACK:
      case AUDIO_CHANNEL_OUT_5POINT1:
      case AUDIO_CHANNEL_OUT_7POINT1:
      case AUDIO_CHANNEL_OUT_7POINT1POINT4:
 diff --git a/audio_utils/tests/channelmix_tests.cpp b/audio_utils/tests/channelmix_tests.cpp
-index 55647153..00000000 100644
+index 55647153f4..0000000000 100644
 --- a/audio_utils/tests/channelmix_tests.cpp
 +++ b/audio_utils/tests/channelmix_tests.cpp
-@@ -20,6 +20,7 @@ static constexpr audio_channel_mask_t kOutputChannelMasks[] = {
+@@ -21,6 +21,7 @@
+ 
+ static constexpr audio_channel_mask_t kOutputChannelMasks[] = {
      AUDIO_CHANNEL_OUT_STEREO,
 +    AUDIO_CHANNEL_OUT_QUAD_BACK,
      AUDIO_CHANNEL_OUT_5POINT1, // AUDIO_CHANNEL_OUT_5POINT1_BACK
      AUDIO_CHANNEL_OUT_7POINT1,
      AUDIO_CHANNEL_OUT_7POINT1POINT4,
-@@ -424,6 +425,26 @@ INSTANTIATE_TEST_SUITE_P(
-                     std::to_string(index);
+@@ -423,6 +423,32 @@
              return name;
          });
  
