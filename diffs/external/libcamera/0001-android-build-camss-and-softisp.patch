@@ -1801,7 +1801,7 @@ diff --git a/src/libcamera/ipc_unixsocket.cpp b/src/libcamera/ipc_unixsocket.cpp
  	if (!headerReceived_)
  		return -EAGAIN;
  
-@@ -226,8 +242,16 @@
+@@ -226,8 +242,18 @@
  
  	int ret = recvData(payload->data.data(), header_.data,
  			   payload->fds.data(), header_.fds);
@@ -1812,14 +1812,16 @@ diff --git a/src/libcamera/ipc_unixsocket.cpp b/src/libcamera/ipc_unixsocket.cpp
 +			notifier_->setEnabled(true);
 +			return ret;
 +		}
-+		close();
++		notifier_->setEnabled(false);
++		fd_.reset();
++		headerReceived_ = false;
 -	if (ret < 0)
  		return ret;
 +	}
  
  	headerReceived_ = false;
  	notifier_->setEnabled(true);
-@@ -243,34 +267,37 @@
+@@ -243,34 +269,37 @@
  int IPCUnixSocket::sendData(const void *buffer, size_t length,
  			    const int32_t *fds, unsigned int num)
  {
@@ -1877,7 +1879,7 @@ diff --git a/src/libcamera/ipc_unixsocket.cpp b/src/libcamera/ipc_unixsocket.cpp
  
  	return 0;
  }
-@@ -278,36 +305,66 @@
+@@ -278,36 +307,66 @@
  int IPCUnixSocket::recvData(void *buffer, size_t length,
  			    int32_t *fds, unsigned int num)
  {
@@ -1965,7 +1967,7 @@ diff --git a/src/libcamera/ipc_unixsocket.cpp b/src/libcamera/ipc_unixsocket.cpp
  
  	return 0;
  }
-@@ -317,12 +374,26 @@
+@@ -317,12 +376,28 @@
  	int ret;
  
  	if (!headerReceived_) {
@@ -1990,9 +1992,12 @@ diff --git a/src/libcamera/ipc_unixsocket.cpp b/src/libcamera/ipc_unixsocket.cpp
 +		    (!header_.data && !header_.fds) ||
 +		    header_.data > kMaxIpcPayloadSize || header_.fds > kMaxIpcFds) {
 +			LOG(IPCUnixSocket, Error) << "Invalid IPC header";
-+			close();
++			notifier_->setEnabled(false);
++			fd_.reset();
++			headerReceived_ = false;
 -			LOG(IPCUnixSocket, Error)
 -				<< "Failed to receive header: " << strerror(-ret);
  			return;
  		}
  
+
