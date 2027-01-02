@@ -2705,7 +2705,7 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.c
  {% endif -%}
  }
  
-@@ -211,6 +235,11 @@
+@@ -211,6 +236,11 @@
  
  void {{proxy_name}}Isolated::recvMessage(const IPCMessage &data)
  {
@@ -2717,7 +2717,7 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.c
  	size_t dataSize = data.data().size();
  	{{cmd_event_enum_name}} _cmd = static_cast<{{cmd_event_enum_name}}>(data.header().cmd);
  
-@@ -233,6 +262,12 @@
+@@ -233,6 +263,12 @@
  	[[maybe_unused]] const std::vector<SharedFD> &fds)
  {
  {{proxy_funcs.deserialize_call(method.parameters, 'data', 'fds', false, true, true, 'dataSize')}}
