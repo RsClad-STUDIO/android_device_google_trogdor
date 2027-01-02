@@ -1597,12 +1597,36 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
  	static std::tuple<std::vector<uint8_t>, std::vector<SharedFD>>
  	serialize(const std::vector<V> &data, ControlSerializer *cs = nullptr)
  	{
-@@ -138,44 +221,77 @@
+@@ -136,6 +219,13 @@
+ 		return deserialize(data.cbegin(), data.cend(), cs);
+ 	}
  
++	static std::vector<V> deserialize(std::vector<uint8_t> &data,
++					  ControlSerializer *cs = nullptr)
++	{
++		std::vector<SharedFD> fds;
++		return deserialize(data.cbegin(), data.cend(), fds.cbegin(), fds.cend(), cs);
++	}
++
  	static std::vector<V> deserialize(std::vector<uint8_t>::const_iterator dataBegin,
  					  std::vector<uint8_t>::const_iterator dataEnd,
-+					  std::vector<SharedFD>::const_iterator fdsBegin,
+ 					  ControlSerializer *cs = nullptr)
+@@ -144,7 +234,8 @@
+ 		return deserialize(dataBegin, dataEnd, fds.cbegin(), fds.cend(), cs);
+ 	}
+ 
++	static std::vector<V> deserialize(std::vector<uint8_t> &data,
++					  std::vector<SharedFD> &fds,
+-	static std::vector<V> deserialize(std::vector<uint8_t> &data, std::vector<SharedFD> &fds,
+ 					  ControlSerializer *cs = nullptr)
+ 	{
+ 		return deserialize(data.cbegin(), data.cend(), fds.cbegin(), fds.cend(), cs);
+@@ -153,29 +244,76 @@
+ 	static std::vector<V> deserialize(std::vector<uint8_t>::const_iterator dataBegin,
+ 					  std::vector<uint8_t>::const_iterator dataEnd,
+ 					  std::vector<SharedFD>::const_iterator fdsBegin,
 +					  std::vector<SharedFD>::const_iterator fdsEnd,
+-					  [[maybe_unused]] std::vector<SharedFD>::const_iterator fdsEnd,
  					  ControlSerializer *cs = nullptr)
  	{
 +		const auto dataSize = std::distance(dataBegin, dataEnd);
@@ -1611,35 +1635,20 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
 +			LOG(IPADataSerializer, Error) << "Invalid vector header or FD range";
 +			return {};
 +		}
--		std::vector<SharedFD> fds;
--		return deserialize(dataBegin, dataEnd, fds.cbegin(), fds.cend(), cs);
--	}
- 
++
 +		const uint32_t vecLen = readPOD<uint32_t>(dataBegin, 0, dataEnd);
 +		/* Every element requires at least its two 32-bit size fields. */
 +		if (vecLen > (static_cast<size_t>(dataSize) - 4) / 8) {
 +			LOG(IPADataSerializer, Error) << "Vector element count exceeds payload";
 +			return {};
 +		}
--	static std::vector<V> deserialize(std::vector<uint8_t> &data, std::vector<SharedFD> &fds,
--					  ControlSerializer *cs = nullptr)
--	{
--		return deserialize(data.cbegin(), data.cend(), fds.cbegin(), fds.cend(), cs);
--	}
+-		uint32_t vecLen = readPOD<uint32_t>(dataBegin, 0, dataEnd);
+-		std::vector<V> ret(vecLen);
  
 +		std::vector<V> ret;
 +		ret.reserve(vecLen);
 +		auto dataIter = dataBegin + 4;
 +		auto fdIter = fdsBegin;
--	static std::vector<V> deserialize(std::vector<uint8_t>::const_iterator dataBegin,
--					  std::vector<uint8_t>::const_iterator dataEnd,
--					  std::vector<SharedFD>::const_iterator fdsBegin,
--					  [[maybe_unused]] std::vector<SharedFD>::const_iterator fdsEnd,
--					  ControlSerializer *cs = nullptr)
--	{
--		uint32_t vecLen = readPOD<uint32_t>(dataBegin, 0, dataEnd);
--		std::vector<V> ret(vecLen);
--
 -		std::vector<uint8_t>::const_iterator dataIter = dataBegin + 4;
 -		std::vector<SharedFD>::const_iterator fdIter = fdsBegin;
  		for (uint32_t i = 0; i < vecLen; i++) {
@@ -1701,7 +1710,7 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
  		return ret;
  	}
  };
-@@ -200,6 +316,8 @@
+@@ -200,6 +338,8 @@
  class IPADataSerializer<std::map<K, V>>
  {
  public:
@@ -1710,12 +1719,36 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
  	static std::tuple<std::vector<uint8_t>, std::vector<SharedFD>>
  	serialize(const std::map<K, V> &data, ControlSerializer *cs = nullptr)
  	{
-@@ -244,56 +362,70 @@
+@@ -242,6 +382,13 @@
+ 		return deserialize(data.cbegin(), data.cend(), cs);
+ 	}
  
++	static std::map<K, V> deserialize(std::vector<uint8_t> &data,
++					  ControlSerializer *cs = nullptr)
++	{
++		std::vector<SharedFD> fds;
++		return deserialize(data.cbegin(), data.cend(), fds.cbegin(), fds.cend(), cs);
++	}
++
  	static std::map<K, V> deserialize(std::vector<uint8_t>::const_iterator dataBegin,
  					  std::vector<uint8_t>::const_iterator dataEnd,
-+					  std::vector<SharedFD>::const_iterator fdsBegin,
+ 					  ControlSerializer *cs = nullptr)
+@@ -250,7 +397,8 @@
+ 		return deserialize(dataBegin, dataEnd, fds.cbegin(), fds.cend(), cs);
+ 	}
+ 
++	static std::map<K, V> deserialize(std::vector<uint8_t> &data,
++					  std::vector<SharedFD> &fds,
+-	static std::map<K, V> deserialize(std::vector<uint8_t> &data, std::vector<SharedFD> &fds,
+ 					  ControlSerializer *cs = nullptr)
+ 	{
+ 		return deserialize(data.cbegin(), data.cend(), fds.cbegin(), fds.cend(), cs);
+@@ -259,41 +407,69 @@
+ 	static std::map<K, V> deserialize(std::vector<uint8_t>::const_iterator dataBegin,
+ 					  std::vector<uint8_t>::const_iterator dataEnd,
+ 					  std::vector<SharedFD>::const_iterator fdsBegin,
 +					  std::vector<SharedFD>::const_iterator fdsEnd,
+-					  [[maybe_unused]] std::vector<SharedFD>::const_iterator fdsEnd,
  					  ControlSerializer *cs = nullptr)
  	{
 +		const auto dataSize = std::distance(dataBegin, dataEnd);
@@ -1724,9 +1757,7 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
 +			LOG(IPADataSerializer, Error) << "Invalid map header or FD range";
 +			return {};
 +		}
--		std::vector<SharedFD> fds;
--		return deserialize(dataBegin, dataEnd, fds.cbegin(), fds.cend(), cs);
--	}
+-		std::map<K, V> ret;
  
 +		const uint32_t mapLen = readPOD<uint32_t>(dataBegin, 0, dataEnd);
 +		/* Every pair requires at least two eight-byte element headers. */
@@ -1734,24 +1765,11 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
 +			LOG(IPADataSerializer, Error) << "Map pair count exceeds payload";
 +			return {};
 +		}
--	static std::map<K, V> deserialize(std::vector<uint8_t> &data, std::vector<SharedFD> &fds,
--					  ControlSerializer *cs = nullptr)
--	{
--		return deserialize(data.cbegin(), data.cend(), fds.cbegin(), fds.cend(), cs);
--	}
+-		uint32_t mapLen = readPOD<uint32_t>(dataBegin, 0, dataEnd);
  
--	static std::map<K, V> deserialize(std::vector<uint8_t>::const_iterator dataBegin,
--					  std::vector<uint8_t>::const_iterator dataEnd,
--					  std::vector<SharedFD>::const_iterator fdsBegin,
--					  [[maybe_unused]] std::vector<SharedFD>::const_iterator fdsEnd,
--					  ControlSerializer *cs = nullptr)
--	{
- 		std::map<K, V> ret;
++		std::map<K, V> ret;
 +		auto dataIter = dataBegin + 4;
 +		auto fdIter = fdsBegin;
--
--		uint32_t mapLen = readPOD<uint32_t>(dataBegin, 0, dataEnd);
--
 -		std::vector<uint8_t>::const_iterator dataIter = dataBegin + 4;
 -		std::vector<SharedFD>::const_iterator fdIter = fdsBegin;
  		for (uint32_t i = 0; i < mapLen; i++) {
