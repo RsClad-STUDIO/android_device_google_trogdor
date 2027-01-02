@@ -2660,7 +2660,19 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.c
  	IPCMessage _ipcInputBuf(_header);
  {%- if has_output %}
  	IPCMessage _ipcOutputBuf;
-@@ -199,11 +200,23 @@
+@@ -199,12 +200,35 @@
+ +{%- if method|method_param_outputs|length == 0 %}
++	if (_ipcOutputBuf.data().size() != {{method|method_return_value|byte_width|int}} ||
++	    !_ipcOutputBuf.fds().empty()) {
++		LOG(IPAProxy, Error) << "Malformed IPC response for {{method.mojom_name}}";
++		return static_cast<{{method|method_return_value}}>(-EINVAL);
++	}
++{%- else %}
++	if (_ipcOutputBuf.data().size() < {{method|method_return_value|byte_width|int}}) {
++		LOG(IPAProxy, Error) << "Truncated IPC return value for {{method.mojom_name}}";
++		return static_cast<{{method|method_return_value}}>(-EINVAL);
++	}
++{%- endif %}
  	{{method|method_return_value}} _retValue = IPADataSerializer<{{method|method_return_value}}>::deserialize(_ipcOutputBuf.data(), 0);
  
  {{proxy_funcs.deserialize_call(method|method_param_outputs, '_ipcOutputBuf.data()', '_ipcOutputBuf.fds()', init_offset = method|method_return_value|byte_width|int)}}
