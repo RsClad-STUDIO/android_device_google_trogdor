@@ -135,8 +135,7 @@ PRODUCT_COPY_FILES += \
     $(DEVICE_PATH)/init.trogdor.usb.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.trogdor.usb.rc \
     $(DEVICE_PATH)/thermal/init.trogdor.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.thermal-trogdor.rc \
     $(DEVICE_PATH)/ueventd.trogdor.rc:$(TARGET_COPY_OUT_VENDOR)/etc/ueventd.rc \
-    frameworks/base/data/keyboards/Generic.kl:$(TARGET_COPY_OUT_VENDOR)/usr/keylayout/trogdor.kl
-
+    frameworks/native/data/keyboards/Generic.kl:$(TARGET_COPY_OUT_VENDOR)/usr/keylayout/trogdor.kl
 
 # Wi-Fi
 FORCE_USE_ANDROIDMK_FOR_WPA_CONF := true
@@ -253,7 +252,6 @@ PRODUCT_COPY_FILES += \
     $(DEVICE_PATH)/seccomp_policy/mediaswcodec.policy:$(TARGET_COPY_OUT_VENDOR)/etc/seccomp_policy/mediacodec.policy \
     $(DEVICE_PATH)/seccomp_policy/mediaswcodec.policy:$(TARGET_COPY_OUT_VENDOR)/etc/seccomp_policy/mediaswcodec.policy
 
-
 # Qualcomm userspace services
 PRODUCT_PACKAGES += \
     qrtr-ns \
@@ -300,7 +298,6 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.ethernet.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.ethernet.xml \
     frameworks/native/data/etc/android.hardware.sensor.accelerometer.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.accelerometer.xml \
     frameworks/native/data/etc/android.hardware.sensor.gyroscope.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.gyroscope.xml \
-    frameworks/native/data/etc/android.software.print.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.software.print.xml \
     frameworks/native/data/etc/android.hardware.usb.accessory.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.usb.accessory.xml \
     frameworks/native/data/etc/android.hardware.usb.host.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.usb.host.xml \
     frameworks/native/data/etc/android.software.device_admin.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.software.device_admin.xml \
@@ -322,13 +319,15 @@ PRODUCT_HOST_PACKAGES := \
 PRODUCT_MAX_PAGE_SIZE_SUPPORTED := 16384
 PRODUCT_NO_BIONIC_PAGE_SIZE_MACRO := true
 
-# Default timezone and locale
+# Default timezone and locale.
+# Keep the first-boot defaults aligned with the primary deployment region.
+# The user can still change language, region, and time zone in Setup Wizard/Settings.
 PRODUCT_PROPERTY_OVERRIDES += \
-    persist.sys.timezone=America/New_York \
+    persist.sys.timezone=Asia/Tokyo \
     persist.sys.timezone_confidence=100 \
-    persist.sys.country=US \
-    persist.sys.language=en \
-    ro.product.locale=en-US
+    persist.sys.country=JP \
+    persist.sys.language=ja \
+    ro.product.locale=ja-JP
 
 # Product properties
 TARGET_PRODUCT_PROP := $(DEVICE_PATH)/product.prop
