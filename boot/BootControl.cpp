@@ -5,6 +5,8 @@
 
 #include "BootControl.h"
 
+#include <string>
+
 namespace aidl::android::hardware::boot {
 namespace {
 
