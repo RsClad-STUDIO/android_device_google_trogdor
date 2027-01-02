@@ -3098,3 +3098,15 @@ diff --git a/test/serialization/generated_serializer/include/libcamera/ipa/test.
  struct TestStruct {
  	map<string, string> m;
  	array<string> a;
+
+diff --git a/test/serialization/generated_serializer/include/libcamera/ipa/meson.build b/test/serialization/generated_serializer/include/libcamera/ipa/meson.build
+--- a/test/serialization/generated_serializer/include/libcamera/ipa/meson.build
++++ b/test/serialization/generated_serializer/include/libcamera/ipa/meson.build
+@@ -4,6 +4,7 @@
+ mojom = custom_target('test_mojom_module',
+                       input : 'test.mojom',
+                       output : 'test.mojom-module',
++                      depends : ipa_mojom_core,
+                       command : [
+                           mojom_parser,
+                           '--output-root', meson.project_build_root(),
