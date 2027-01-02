@@ -1679,158 +1679,6 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
  	}
  };
 
-diff --git a/test/serialization/ipa_data_serializer_test.cpp b/test/serialization/ipa_data_serializer_test.cpp
---- a/test/serialization/ipa_data_serializer_test.cpp
-+++ b/test/serialization/ipa_data_serializer_test.cpp
-@@ -140,6 +140,10 @@
- 		if (ret != TestPass)
- 			return ret;
- 
-+		ret = testMalformedInput();
-+		if (ret != TestPass)
-+			return ret;
-+
- 		return TestPass;
- 	}
- 
-@@ -319,6 +323,33 @@
- 		return TestPass;
- 	}
- 
-+	int testMalformedInput()
-+	{
-+		std::vector<SharedFD> fds;
-+		std::vector<std::vector<uint8_t>> malformedVectors = {
-+			{ 1, 0, 0, 0 },
-+			{ 0xff, 0xff, 0xff, 0xff },
-+			{ 1, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0 },
-+			{ 0, 0, 0, 0, 0xaa },
-+		};
-+		for (auto data : malformedVectors) {
-+			if (!IPADataSerializer<std::vector<uint32_t>>::deserialize(data, fds).empty())
-+				return TestFail;
-+		}
-+
-+		std::vector<std::vector<uint8_t>> malformedMaps = {
-+			{ 1, 0, 0, 0 },
-+			{ 0xff, 0xff, 0xff, 0xff },
-+			{ 0, 0, 0, 0, 0xaa },
-+		};
-+		for (auto data : malformedMaps) {
-+			if (!IPADataSerializer<std::map<uint32_t, uint32_t>>::deserialize(data, fds).empty())
-+				return TestFail;
-+		}
-+
-+		return TestPass;
-+	}
-+
- 	int testPod()
- 	{
- 		uint32_t u32min = std::numeric_limits<uint32_t>::min();
-
-diff --git a/src/libcamera/ipa_data_serializer.cpp b/src/libcamera/ipa_data_serializer.cpp
---- a/src/libcamera/ipa_data_serializer.cpp
-+++ b/src/libcamera/ipa_data_serializer.cpp
-@@ -373,8 +373,10 @@
- 
- 	std::vector<uint8_t>::const_iterator it = dataBegin + 8;
- 
-+	const size_t payloadSize = std::distance(it, dataEnd);
-+	if (!listDataSize || infoDataSize > payloadSize ||
-+	    listDataSize > payloadSize - infoDataSize ||
-+	    static_cast<size_t>(infoDataSize) + listDataSize != payloadSize)
--	if (infoDataSize + listDataSize < infoDataSize ||
--	    static_cast<uint32_t>(std::distance(it, dataEnd)) < infoDataSize + listDataSize)
- 		return {};
- 
- 	if (infoDataSize > 0) {
-@@ -391,8 +393,10 @@
- 	it += infoDataSize;
- 	ByteStreamBuffer buffer(&*it, listDataSize);
- 	ControlList list = cs->deserialize<ControlList>(buffer);
-+	if (buffer.overflow()) {
--	if (buffer.overflow())
- 		LOG(IPADataSerializer, Error) << "Failed to deserialize ControlList: buffer overflow";
-+		return {};
-+	}
- 
- 	return list;
- }
-@@ -474,11 +478,15 @@
- 
- 	std::vector<uint8_t>::const_iterator it = dataBegin + 4;
- 
-+	if (!infoDataSize || static_cast<size_t>(std::distance(it, dataEnd)) != infoDataSize)
--	if (static_cast<uint32_t>(std::distance(it, dataEnd)) < infoDataSize)
- 		return {};
- 
- 	ByteStreamBuffer buffer(&*it, infoDataSize);
- 	ControlInfoMap map = cs->deserialize<ControlInfoMap>(buffer);
-+	if (buffer.overflow()) {
-+		LOG(IPADataSerializer, Error) << "Failed to deserialize ControlInfoMap: buffer overflow";
-+		return {};
-+	}
- 
- 	return map;
- }
-@@ -542,18 +550,24 @@
- }
- 
- template<>
-+SharedFD IPADataSerializer<SharedFD>::deserialize(std::vector<uint8_t>::const_iterator dataBegin,
-+						  std::vector<uint8_t>::const_iterator dataEnd,
--SharedFD IPADataSerializer<SharedFD>::deserialize([[maybe_unused]] std::vector<uint8_t>::const_iterator dataBegin,
--						  [[maybe_unused]] std::vector<uint8_t>::const_iterator dataEnd,
- 						  std::vector<SharedFD>::const_iterator fdsBegin,
- 						  std::vector<SharedFD>::const_iterator fdsEnd,
- 						  [[maybe_unused]] ControlSerializer *cs)
- {
-+	if (std::distance(dataBegin, dataEnd) != 4) {
-+		LOG(IPADataSerializer, Error) << "Invalid SharedFD data size";
-+		return {};
-+	}
--	ASSERT(std::distance(dataBegin, dataEnd) >= 4);
- 
- 	uint32_t valid = readPOD<uint32_t>(dataBegin, 0, dataEnd);
-+	const auto fdCount = std::distance(fdsBegin, fdsEnd);
-+	if (valid > 1 || fdCount != (valid ? 1 : 0)) {
-+		LOG(IPADataSerializer, Error) << "Invalid SharedFD validity or descriptor count";
-+		return {};
-+	}
- 
--	ASSERT(!(valid && std::distance(fdsBegin, fdsEnd) < 1));
--
- 	return valid ? *fdsBegin : SharedFD();
- }
- 
-@@ -598,19 +612,23 @@
- IPADataSerializer<FrameBuffer::Plane>::deserialize(std::vector<uint8_t>::const_iterator dataBegin,
- 						   std::vector<uint8_t>::const_iterator dataEnd,
- 						   std::vector<SharedFD>::const_iterator fdsBegin,
-+						   std::vector<SharedFD>::const_iterator fdsEnd,
--						   [[maybe_unused]] std::vector<SharedFD>::const_iterator fdsEnd,
- 						   [[maybe_unused]] ControlSerializer *cs)
- {
- 	FrameBuffer::Plane ret;
-+	if (std::distance(dataBegin, dataEnd) != 12 ||
-+	    std::distance(fdsBegin, fdsEnd) > 1) {
-+		LOG(IPADataSerializer, Error) << "Invalid FrameBuffer::Plane data";
-+		return ret;
-+	}
- 
- 	ret.fd = IPADataSerializer<SharedFD>::deserialize(dataBegin, dataBegin + 4,
-+							  fdsBegin, fdsEnd);
--							  fdsBegin, fdsBegin + 1);
- 	ret.offset = readPOD<uint32_t>(dataBegin, 4, dataEnd);
- 	ret.length = readPOD<uint32_t>(dataBegin, 8, dataEnd);
- 
- 	return ret;
- }
--
- template<>
- FrameBuffer::Plane
- IPADataSerializer<FrameBuffer::Plane>::deserialize(const std::vector<uint8_t> &data,
-
 diff --git a/src/libcamera/ipc_unixsocket.cpp b/src/libcamera/ipc_unixsocket.cpp
 --- a/src/libcamera/ipc_unixsocket.cpp
 +++ b/src/libcamera/ipc_unixsocket.cpp
@@ -2546,7 +2394,61 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.h
 diff --git a/src/libcamera/ipa_data_serializer.cpp b/src/libcamera/ipa_data_serializer.cpp
 --- a/src/libcamera/ipa_data_serializer.cpp
 +++ b/src/libcamera/ipa_data_serializer.cpp
-@@ -546,15 +546,26 @@
+@@ -371,12 +371,14 @@
+ 	uint32_t infoDataSize = readPOD<uint32_t>(dataBegin, 0, dataEnd);
+ 	uint32_t listDataSize = readPOD<uint32_t>(dataBegin, 4, dataEnd);
+ 
+ 	std::vector<uint8_t>::const_iterator it = dataBegin + 8;
+ 
++	const size_t payloadSize = std::distance(it, dataEnd);
++	if (!listDataSize || infoDataSize > payloadSize ||
++	    listDataSize > payloadSize - infoDataSize ||
++	    static_cast<size_t>(infoDataSize) + listDataSize != payloadSize)
+-	if (infoDataSize + listDataSize < infoDataSize ||
+-	    static_cast<uint32_t>(std::distance(it, dataEnd)) < infoDataSize + listDataSize)
+ 		return {};
+ 
+ 	if (infoDataSize > 0) {
+ 		ByteStreamBuffer buffer(&*it, infoDataSize);
+ 		ControlInfoMap map = cs->deserialize<ControlInfoMap>(buffer);
+@@ -389,12 +391,14 @@
+ 	}
+ 
+ 	it += infoDataSize;
+ 	ByteStreamBuffer buffer(&*it, listDataSize);
+ 	ControlList list = cs->deserialize<ControlList>(buffer);
++	if (buffer.overflow()) {
+-	if (buffer.overflow())
+ 		LOG(IPADataSerializer, Error) << "Failed to deserialize ControlList: buffer overflow";
++		return {};
++	}
+ 
+ 	return list;
+ }
+ 
+ template<>
+@@ -472,15 +476,19 @@
+ 
+ 	uint32_t infoDataSize = readPOD<uint32_t>(dataBegin, 0, dataEnd);
+ 
+ 	std::vector<uint8_t>::const_iterator it = dataBegin + 4;
+ 
++	if (!infoDataSize || static_cast<size_t>(std::distance(it, dataEnd)) != infoDataSize)
+-	if (static_cast<uint32_t>(std::distance(it, dataEnd)) < infoDataSize)
+ 		return {};
+ 
+ 	ByteStreamBuffer buffer(&*it, infoDataSize);
+ 	ControlInfoMap map = cs->deserialize<ControlInfoMap>(buffer);
++	if (buffer.overflow()) {
++		LOG(IPADataSerializer, Error) << "Failed to deserialize ControlInfoMap: buffer overflow";
++		return {};
++	}
+ 
+ 	return map;
+ }
+ 
+ template<>
+@@ -546,16 +554,22 @@
  						  [[maybe_unused]] std::vector<uint8_t>::const_iterator dataEnd,
  						  std::vector<SharedFD>::const_iterator fdsBegin,
  						  std::vector<SharedFD>::const_iterator fdsEnd,
@@ -2559,24 +2461,21 @@ diff --git a/src/libcamera/ipa_data_serializer.cpp b/src/libcamera/ipa_data_seri
 -	ASSERT(std::distance(dataBegin, dataEnd) >= 4);
  
 +	const uint32_t valid = readPOD<uint32_t>(dataBegin, 0, dataEnd);
-+	if (valid > 1) {
-+		LOG(IPADataSerializer, Error) << "Invalid SharedFD validity flag";
++	const auto fdCount = std::distance(fdsBegin, fdsEnd);
++	if (valid > 1 || fdCount != (valid ? 1 : 0)) {
++		LOG(IPADataSerializer, Error) << "Invalid SharedFD validity or descriptor count";
 +		return {};
 +	}
 -	uint32_t valid = readPOD<uint32_t>(dataBegin, 0, dataEnd);
  
-+	const auto fdCount = std::distance(fdsBegin, fdsEnd);
-+	if ((valid && fdCount != 1) || (!valid && fdCount != 0)) {
-+		LOG(IPADataSerializer, Error) << "SharedFD count does not match validity flag";
-+		return {};
-+	}
 -	ASSERT(!(valid && std::distance(fdsBegin, fdsEnd) < 1));
- 
+-
  	return valid ? *fdsBegin : SharedFD();
  }
  
  template<>
-@@ -600,13 +611,24 @@
+ SharedFD IPADataSerializer<SharedFD>::deserialize(const std::vector<uint8_t> &data,
+@@ -600,13 +614,24 @@
  						   std::vector<SharedFD>::const_iterator fdsBegin,
  						   [[maybe_unused]] std::vector<SharedFD>::const_iterator fdsEnd,
  						   [[maybe_unused]] ControlSerializer *cs)
@@ -2602,6 +2501,7 @@ diff --git a/src/libcamera/ipa_data_serializer.cpp b/src/libcamera/ipa_data_seri
  
  	return ret;
  }
+
 diff --git a/test/serialization/ipa_data_serializer_test.cpp b/test/serialization/ipa_data_serializer_test.cpp
 --- a/test/serialization/ipa_data_serializer_test.cpp
 +++ b/test/serialization/ipa_data_serializer_test.cpp
@@ -2611,7 +2511,7 @@ diff --git a/test/serialization/ipa_data_serializer_test.cpp b/test/serializatio
  		if (ret != TestPass)
  			return ret;
  
-+		ret = testMalformed();
++		ret = testMalformedInput();
 +		if (ret != TestPass)
 +			return ret;
 +
@@ -2620,65 +2520,49 @@ diff --git a/test/serialization/ipa_data_serializer_test.cpp b/test/serializatio
  
  private:
  	ControlList generateControlList(const ControlInfoMap &infoMap)
-@@ -317,10 +321,67 @@
+@@ -317,10 +321,51 @@
  			return TestFail;
  
  		return TestPass;
  	}
  
-+	int testMalformed()
++	int testMalformedInput()
 +	{
-+		std::vector<SharedFD> noFds;
-+
-+		/* A truncated POD must fail without reading beyond the input. */
-+		std::vector<uint8_t> shortPod = { 0x01, 0x02, 0x03 };
-+		if (IPADataSerializer<uint32_t>::deserialize(shortPod) != 0) {
-+			cerr << "Truncated POD was not rejected" << endl;
-+			return TestFail;
++		std::vector<SharedFD> fds;
++		std::vector<std::vector<uint8_t>> malformedVectors = {
++			{ 1, 0, 0, 0 },
++			{ 0xff, 0xff, 0xff, 0xff },
++			{ 1, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0 },
++			{ 0, 0, 0, 0, 0xaa },
++		};
++		for (auto data : malformedVectors) {
++			if (!IPADataSerializer<std::vector<uint32_t>>::deserialize(data, fds).empty())
++				return TestFail;
 +		}
 +
-+		/* An attacker-controlled element count must not trigger a large allocation. */
-+		std::vector<uint8_t> hugeVector;
-+		appendPOD<uint32_t>(hugeVector, std::numeric_limits<uint32_t>::max());
-+		if (!IPADataSerializer<std::vector<uint8_t>>::deserialize(hugeVector).empty()) {
-+			cerr << "Oversized vector count was not rejected" << endl;
-+			return TestFail;
++		std::vector<std::vector<uint8_t>> malformedMaps = {
++			{ 1, 0, 0, 0 },
++			{ 0xff, 0xff, 0xff, 0xff },
++			{ 0, 0, 0, 0, 0xaa },
++		};
++		for (auto data : malformedMaps) {
++			if (!IPADataSerializer<std::map<uint32_t, uint32_t>>::deserialize(data, fds).empty())
++				return TestFail;
 +		}
 +
-+		/* Element data and FD lengths must fit their remaining ranges. */
-+		std::vector<uint8_t> badVector;
-+		appendPOD<uint32_t>(badVector, 1);
-+		appendPOD<uint32_t>(badVector, 16);
-+		appendPOD<uint32_t>(badVector, 0);
-+		if (!IPADataSerializer<std::vector<uint8_t>>::deserialize(badVector).empty()) {
-+			cerr << "Out-of-range vector element was not rejected" << endl;
++		std::vector<uint8_t> shortPod = { 1, 2, 3 };
++		if (IPADataSerializer<uint32_t>::deserialize(shortPod) != 0)
 +			return TestFail;
-+		}
 +
-+		std::vector<uint8_t> hugeMap;
-+		appendPOD<uint32_t>(hugeMap, std::numeric_limits<uint32_t>::max());
-+		if (!IPADataSerializer<std::map<uint32_t, uint32_t>>::deserialize(hugeMap).empty()) {
-+			cerr << "Oversized map count was not rejected" << endl;
++		std::vector<uint8_t> invalidFdFlag = { 2, 0, 0, 0 };
++		if (IPADataSerializer<SharedFD>::deserialize(invalidFdFlag, fds).isValid())
 +			return TestFail;
-+		}
 +
-+		std::vector<uint8_t> invalidFdFlag;
-+		appendPOD<uint32_t>(invalidFdFlag, 2);
-+		if (IPADataSerializer<SharedFD>::deserialize(invalidFdFlag, noFds).isValid()) {
-+			cerr << "Invalid SharedFD flag was accepted" << endl;
-+			return TestFail;
-+		}
-+
-+		std::vector<uint8_t> invalidPlane;
-+		appendPOD<uint32_t>(invalidPlane, 1);
-+		appendPOD<uint32_t>(invalidPlane, 0);
-+		appendPOD<uint32_t>(invalidPlane, 4096);
++		std::vector<uint8_t> invalidPlane = { 1, 0, 0, 0, 0, 0, 0, 0, 0, 16, 0, 0 };
 +		FrameBuffer::Plane plane =
-+			IPADataSerializer<FrameBuffer::Plane>::deserialize(invalidPlane, noFds);
-+		if (plane.fd.isValid()) {
-+			cerr << "FrameBuffer plane with missing FD was accepted" << endl;
++			IPADataSerializer<FrameBuffer::Plane>::deserialize(invalidPlane, fds);
++		if (plane.fd.isValid())
 +			return TestFail;
-+		}
 +
 +		return TestPass;
 +	}
