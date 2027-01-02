@@ -1,6 +1,10 @@
 <manifest version="2.0" type="device" target-level="202504">
     <kernel target-level="202604"/>
     <hal format="aidl">
+        <name>android.hardware.boot</name>
+        <fqname>IBootControl/default</fqname>
+    </hal>
+    <hal format="aidl">
         <name>android.hardware.audio.core</name>
         <version>4</version>
         <fqname>IModule/usb</fqname>
