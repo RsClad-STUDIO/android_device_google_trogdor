@@ -2586,3 +2586,236 @@ diff --git a/test/serialization/ipa_data_serializer_test.cpp b/test/serializatio
  		uint32_t u32min = std::numeric_limits<uint32_t>::min();
  		uint32_t u32max = std::numeric_limits<uint32_t>::max();
  		uint32_t u32one = 1;
+
+diff --git a/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl b/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl
+--- a/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl
++++ b/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl
+@@ -142,47 +142,95 @@
+  # \todo Avoid intermediate vectors
+  #}
+ {%- macro deserialize_call(params, buf, fds, pointer = true, declare = false, iter = false, data_size = '', init_offset = 0) -%}
++{%- if params|length > 0 %}
++	const size_t _ipcDataSize = {{data_size if iter else buf + '.size()'}};
++	const size_t _ipcFdsSize = {{fds}}.size();
++	size_t _ipcDataOffset = {{init_offset}};
++	size_t _ipcFdOffset = 0;
++	bool _ipcArgsValid = _ipcDataOffset <= _ipcDataSize;
++{%- for param in params %}
++{%- if declare %}
++	{{param|name}} {{param.mojom_name}};
++{%- endif %}
++{%- if params|length > 1 %}
++	[[maybe_unused]] size_t {{param.mojom_name}}BufSize = 0;
++{%- if param|has_fd %}
++	[[maybe_unused]] size_t {{param.mojom_name}}FdsSize = 0;
++{%- endif %}
++{%- endif %}
++{%- endfor %}
+-{% set ns = namespace(size_offset = init_offset) %}
+ {%- if params|length > 1 %}
+ {%- for param in params %}
++	if (_ipcArgsValid) {
++		if (_ipcDataOffset > _ipcDataSize ||
++		    _ipcDataSize - _ipcDataOffset < sizeof(uint32_t)) {
++			_ipcArgsValid = false;
++		} else {
++			{{param.mojom_name}}BufSize = readPOD<uint32_t>({{buf}}, _ipcDataOffset
++{%- if iter %}, {{buf}} + {{data_size}}{% endif %}
++			);
++			_ipcDataOffset += sizeof(uint32_t);
++		}
++	}
+-	[[maybe_unused]] const size_t {{param.mojom_name}}BufSize = readPOD<uint32_t>({{buf}}, {{ns.size_offset}}
+-{%- if iter -%}
+-, {{buf}} + {{data_size}}
+-{%- endif -%}
+-);
+-	{%- set ns.size_offset = ns.size_offset + 4 %}
+ {%- if param|has_fd %}
++	if (_ipcArgsValid) {
++		if (_ipcDataOffset > _ipcDataSize ||
++		    _ipcDataSize - _ipcDataOffset < sizeof(uint32_t)) {
++			_ipcArgsValid = false;
++		} else {
++			{{param.mojom_name}}FdsSize = readPOD<uint32_t>({{buf}}, _ipcDataOffset
++{%- if iter %}, {{buf}} + {{data_size}}{% endif %}
++			);
++			_ipcDataOffset += sizeof(uint32_t);
++		}
++	}
+-	[[maybe_unused]] const size_t {{param.mojom_name}}FdsSize = readPOD<uint32_t>({{buf}}, {{ns.size_offset}}
+-{%- if iter -%}
+-, {{buf}} + {{data_size}}
+-{%- endif -%}
+-);
+-	{%- set ns.size_offset = ns.size_offset + 4 %}
+ {%- endif %}
+ {%- endfor %}
+-{%- endif %}
+-{% for param in params %}
+-{%- if loop.first %}
+-	const size_t {{param.mojom_name}}Start = {{ns.size_offset}};
+ {%- else %}
++{%- for param in params %}
++	[[maybe_unused]] const size_t {{param.mojom_name}}BufSize =
++		_ipcArgsValid ? _ipcDataSize - _ipcDataOffset : 0;
++{%- if param|has_fd %}
++	[[maybe_unused]] const size_t {{param.mojom_name}}FdsSize = _ipcFdsSize;
+-	const size_t {{param.mojom_name}}Start = {{loop.previtem.mojom_name}}Start + {{loop.previtem.mojom_name}}BufSize;
+ {%- endif %}
+ {%- endfor %}
+-{% for param in params|with_fds %}
+-{%- if loop.first %}
+-	const size_t {{param.mojom_name}}FdStart = 0;
+-{%- else %}
+-	const size_t {{param.mojom_name}}FdStart = {{loop.previtem.mojom_name}}FdStart + {{loop.previtem.mojom_name}}FdsSize;
+ {%- endif %}
++{%- for param in params %}
++	const size_t {{param.mojom_name}}Start = _ipcDataOffset;
++	if (_ipcArgsValid) {
++		if (_ipcDataOffset > _ipcDataSize ||
++		    {{param.mojom_name}}BufSize > _ipcDataSize - _ipcDataOffset) {
++			_ipcArgsValid = false;
++		} else {
++			_ipcDataOffset += {{param.mojom_name}}BufSize;
++		}
++	}
+ {%- endfor %}
++{%- for param in params|with_fds %}
++	const size_t {{param.mojom_name}}FdStart = _ipcFdOffset;
++	if (_ipcArgsValid) {
++		if (_ipcFdOffset > _ipcFdsSize ||
++		    {{param.mojom_name}}FdsSize > _ipcFdsSize - _ipcFdOffset) {
++			_ipcArgsValid = false;
++		} else {
++			_ipcFdOffset += {{param.mojom_name}}FdsSize;
++		}
++	}
++{%- endfor %}
++	if (_ipcArgsValid &&
++	    (_ipcDataOffset != _ipcDataSize || _ipcFdOffset != _ipcFdsSize))
++		_ipcArgsValid = false;
++{%- for param in params %}
++{%- if pointer %}
++	if (_ipcArgsValid && {{param.mojom_name}}) {
+-{% for param in params %}
+-	{%- if pointer %}
+-	if ({{param.mojom_name}}) {
+ {{deserialize_param(param, pointer, loop, buf, fds, iter, data_size)|indent(16, True)}}
+ 	}
++{%- else %}
++	if (_ipcArgsValid) {
++{{deserialize_param(param, pointer, loop, buf, fds, iter, data_size)|indent(8)}}
++	}
++{%- endif %}
++{%- endfor %}
++{%- endif %}
+-	{%- else %}
+-	{{param|name + " " if declare}}{{deserialize_param(param, pointer, loop, buf, fds, iter, data_size)|indent(8)}}
+-	{%- endif %}
+-{% endfor %}
+ {%- endmacro -%}
+ 
+diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.cpp.tmpl b/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.cpp.tmpl
+--- a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.cpp.tmpl
++++ b/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.cpp.tmpl
+@@ -15,6 +15,7 @@
+ 
+ #include <libcamera/ipa/{{module_name}}_ipa_proxy.h>
+ 
++#include <errno.h>
+ #include <memory>
+ #include <string>
+ #include <vector>
+@@ -129,7 +130,7 @@
+ 
+ {{proxy_name}}Isolated::{{proxy_name}}Isolated(IPAModule *ipam, const CameraManager &cm)
+ 	: {{proxy_name}}(ipam, cm),
++	  controlSerializer_(ControlSerializer::Role::Proxy), seq_(1)
+-	  controlSerializer_(ControlSerializer::Role::Proxy), seq_(0)
+ {
+ 	LOG(IPAProxy, Debug)
+ 		<< "initializing {{module_name}} proxy in isolation: loading IPA from "
+@@ -158,7 +159,7 @@
+ {
+ 	if (ipc_) {
+ 		IPCMessage::Header header =
++			{ static_cast<uint32_t>({{cmd_enum_name}}::Exit), nextCookie() };
+-			{ static_cast<uint32_t>({{cmd_enum_name}}::Exit), seq_++ };
+ 		IPCMessage msg(header);
+ 		ipc_->sendAsync(msg);
+ 	}
+@@ -172,7 +173,7 @@
+ {%- endif %}
+ {%- set has_output = true if method|method_param_outputs|length > 0 or method|method_return_value != "void" %}
+ {%- set cmd = cmd_enum_name + "::" + method.mojom_name|cap %}
++	IPCMessage::Header _header = { static_cast<uint32_t>({{cmd}}), nextCookie() };
+-	IPCMessage::Header _header = { static_cast<uint32_t>({{cmd}}), seq_++ };
+ 	IPCMessage _ipcInputBuf(_header);
+ {%- if has_output %}
+ 	IPCMessage _ipcOutputBuf;
+@@ -199,11 +200,23 @@
+ 	{{method|method_return_value}} _retValue = IPADataSerializer<{{method|method_return_value}}>::deserialize(_ipcOutputBuf.data(), 0);
+ 
+ {{proxy_funcs.deserialize_call(method|method_param_outputs, '_ipcOutputBuf.data()', '_ipcOutputBuf.fds()', init_offset = method|method_return_value|byte_width|int)}}
++{%- if method|method_param_outputs|length > 0 %}
++	if (!_ipcArgsValid) {
++		LOG(IPAProxy, Error) << "Malformed IPC response for {{method.mojom_name}}";
++		return static_cast<{{method|method_return_value}}>(-EINVAL);
++	}
++{%- endif %}
+ 
+ 	return _retValue;
+ 
+ {% elif method|method_param_outputs|length > 0 %}
+ {{proxy_funcs.deserialize_call(method|method_param_outputs, '_ipcOutputBuf.data()', '_ipcOutputBuf.fds()')}}
++{%- if method|method_param_outputs|length > 0 %}
++	if (!_ipcArgsValid) {
++		LOG(IPAProxy, Error) << "Malformed IPC response for {{method.mojom_name}}";
++		return;
++	}
++{%- endif %}
+ {% endif -%}
+ }
+ 
+@@ -211,6 +224,11 @@
+ 
+ void {{proxy_name}}Isolated::recvMessage(const IPCMessage &data)
+ {
++	if (data.header().cookie != 0) {
++		LOG(IPAProxy, Error) << "Unexpected IPC event cookie " << data.header().cookie;
++		return;
++	}
++
+ 	size_t dataSize = data.data().size();
+ 	{{cmd_event_enum_name}} _cmd = static_cast<{{cmd_event_enum_name}}>(data.header().cmd);
+ 
+@@ -233,6 +251,12 @@
+ 	[[maybe_unused]] const std::vector<SharedFD> &fds)
+ {
+ {{proxy_funcs.deserialize_call(method.parameters, 'data', 'fds', false, true, true, 'dataSize')}}
++{%- if method.parameters|length > 0 %}
++	if (!_ipcArgsValid) {
++		LOG(IPAProxy, Error) << "Malformed IPC event {{method.mojom_name}}";
++		return;
++	}
++{%- endif %}
+ 	{{method.mojom_name}}.emit({{method.parameters|params_comma_sep}});
+ }
+ {% endfor %}
+diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_worker.cpp.tmpl b/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_worker.cpp.tmpl
+--- a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_worker.cpp.tmpl
++++ b/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_worker.cpp.tmpl
+@@ -86,6 +86,12 @@
+ 			controlSerializer_.reset();
+ {%- endif %}
+ 		{{proxy_funcs.deserialize_call(method|method_param_inputs, '_ipcMessage.data()', '_ipcMessage.fds()', false, true)|indent(16, true)}}
++{%- if method|method_param_inputs|length > 0 %}
++			if (!_ipcArgsValid) {
++				LOG({{proxy_worker_name}}, Error) << "Malformed IPC arguments for {{method.mojom_name}}";
++				break;
++			}
++{%- endif %}
+ {% for param in method|method_param_outputs %}
+ 			{{param|name}} {{param.mojom_name}};
+ {% endfor %}
