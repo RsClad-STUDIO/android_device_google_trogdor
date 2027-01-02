@@ -680,10 +680,10 @@ index 0000000000000000000000000000000000000000..27c42a4b25f7710b7a65742b792c087e
 \ No newline at end of file
 diff --git a/meson_generated/include/libcamera/ipa/softisp_ipa_serializer.h b/meson_generated/include/libcamera/ipa/softisp_ipa_serializer.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..f687d92f4de15a517d09353101d5a5395dd2e746
+index 0000000000000000000000000000000000000000..5f19bef52ea66d61e8325898e15a7c1f5aecb5cd
 --- /dev/null
 +++ b/meson_generated/include/libcamera/ipa/softisp_ipa_serializer.h
-@@ -0,0 +1,110 @@
+@@ -0,0 +1,119 @@
 +/* SPDX-License-Identifier: LGPL-2.1-or-later */
 +/*
 + * Copyright (C) 2020, Google Inc.
@@ -712,6 +712,7 @@ index 0000000000000000000000000000000000000000..f687d92f4de15a517d09353101d5a539
 +class IPADataSerializer<ipa::softisp::IPAConfigInfo>
 +{
 +public:
++	static constexpr bool hasFd = 0;
 +	static std::tuple<std::vector<uint8_t>, std::vector<SharedFD>>
 +	serialize(const ipa::softisp::IPAConfigInfo &data,
 +		  ControlSerializer *cs)
@@ -744,7 +745,7 @@ index 0000000000000000000000000000000000000000..f687d92f4de15a517d09353101d5a539
 +		    std::vector<uint8_t>::const_iterator dataEnd,
 +		    ControlSerializer *cs)
 +	{
-+		ipa::softisp::IPAConfigInfo ret;
++		ipa::softisp::IPAConfigInfo ret{};
 +		std::vector<uint8_t>::const_iterator m = dataBegin;
 +
 +		size_t dataSize = std::distance(dataBegin, dataEnd);
@@ -759,7 +760,7 @@ index 0000000000000000000000000000000000000000..f687d92f4de15a517d09353101d5a539
 +		const size_t sensorControlsSize = readPOD<uint32_t>(m, 0, dataEnd);
 +		m += 4;
 +		dataSize -= 4;
-+		if (dataSize < sensorControlsSize) {
++		if (dataSize != sensorControlsSize) {
 +			LOG(IPADataSerializer, Error)
 +				<< "Failed to deserialize " << "sensorControls"
 +				<< ": not enough data, expected "
@@ -778,16 +779,24 @@ index 0000000000000000000000000000000000000000..f687d92f4de15a517d09353101d5a539
 +		    [[maybe_unused]] std::vector<SharedFD> &fds,
 +		    ControlSerializer *cs = nullptr)
 +	{
++		if (!fds.empty()) {
++			LOG(IPADataSerializer, Error) << "Unexpected FDs for IPAConfigInfo";
++			return {};
++		}
 +		return IPADataSerializer<ipa::softisp::IPAConfigInfo>::deserialize(data.cbegin(), data.cend(), cs);
 +	}
 +
 +	static ipa::softisp::IPAConfigInfo
 +	deserialize(std::vector<uint8_t>::const_iterator dataBegin,
 +		    std::vector<uint8_t>::const_iterator dataEnd,
-+		    [[maybe_unused]] std::vector<SharedFD>::const_iterator fdsBegin,
-+		    [[maybe_unused]] std::vector<SharedFD>::const_iterator fdsEnd,
++		    std::vector<SharedFD>::const_iterator fdsBegin,
++		    std::vector<SharedFD>::const_iterator fdsEnd,
 +		    ControlSerializer *cs = nullptr)
 +	{
++		if (fdsBegin != fdsEnd) {
++			LOG(IPADataSerializer, Error) << "Unexpected FDs for IPAConfigInfo";
++			return {};
++		}
 +		return IPADataSerializer<ipa::softisp::IPAConfigInfo>::deserialize(dataBegin, dataEnd, cs);
 +	}
 +};
