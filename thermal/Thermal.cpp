@@ -85,7 +85,8 @@ const std::vector<SensorConfig>& Sensors() {
 
         std::array<float, kSeverityCount> unavailable;
         unavailable.fill(NaN());
-        result.push_back({"battery", TemperatureType::BATTERY, "", unavailable});
+        // Homestar exposes the SBS battery sensor as a thermal zone.
+        result.push_back({"battery", TemperatureType::BATTERY, "sbs-12-000b", unavailable});
         return result;
     }();
     return sensors;
@@ -153,16 +154,6 @@ std::map<std::string, std::string> FindThermalZones() {
 
 bool ReadSensorValue(const SensorConfig& sensor,
                      const std::map<std::string, std::string>& zones, float* value) {
-    if (sensor.type == TemperatureType::BATTERY) {
-        int64_t raw = 0;
-        if (!ReadInt("/sys/class/power_supply/battery/temp", &raw)) {
-            return false;
-        }
-        // Linux power_supply temperature is reported in 0.1 degree Celsius.
-        *value = static_cast<float>(raw) / 10.0f;
-        return true;
-    }
-
     const auto zone = zones.find(sensor.zone);
     if (zone == zones.end()) {
         return false;
