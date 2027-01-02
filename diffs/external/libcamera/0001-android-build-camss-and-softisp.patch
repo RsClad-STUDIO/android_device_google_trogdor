@@ -2725,13 +2725,22 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.c
 diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_worker.cpp.tmpl b/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_worker.cpp.tmpl
 --- a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_worker.cpp.tmpl
 +++ b/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_worker.cpp.tmpl
-@@ -86,6 +86,12 @@
+@@ -86,6 +86,21 @@
  			controlSerializer_.reset();
  {%- endif %}
  		{{proxy_funcs.deserialize_call(method|method_param_inputs, '_ipcMessage.data()', '_ipcMessage.fds()', false, true)|indent(16, true)}}
 +{%- if method|method_param_inputs|length > 0 %}
 +			if (!_ipcArgsValid) {
 +				LOG({{proxy_worker_name}}, Error) << "Malformed IPC arguments for {{method.mojom_name}}";
++{%- if not method|is_async %}
++				IPCMessage::Header _errorHeader = {
++					_ipcMessage.header().cmd, _ipcMessage.header().cookie
++				};
++				IPCMessage _errorResponse(_errorHeader);
++				int _errorSend = socket_.send(_errorResponse.payload());
++				if (_errorSend < 0)
++					LOG({{proxy_worker_name}}, Error) << "Failed to reject malformed synchronous IPC request: " << _errorSend;
++{%- endif %}
 +				break;
 +			}
 +{%- endif %}
