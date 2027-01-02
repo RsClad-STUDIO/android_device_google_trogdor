@@ -3097,6 +3097,27 @@ diff --git a/test/serialization/generated_serializer/generated_serializer_test.c
 +		    settingsOut.sensorModel != settings.sensorModel)
 +			return TestFail;
 +
++		/* A non-FD core struct must reject unexpected attached descriptors. */
++		std::vector<SharedFD> unexpectedSettingsFds;
++		int settingsFd = open("/dev/null", O_RDONLY | O_CLOEXEC);
++		if (settingsFd < 0)
++			return TestFail;
++		unexpectedSettingsFds.emplace_back(settingsFd);
++		close(settingsFd);
++		settingsOut = IPADataSerializer<libcamera::IPASettings>::deserialize(
++			data, unexpectedSettingsFds);
++		if (!settingsOut.configurationFile.empty() || !settingsOut.sensorModel.empty()) {
++			cerr << "IPASettings accepted an unexpected FD" << endl;
++			return TestFail;
++		}
++		settingsOut = IPADataSerializer<libcamera::IPASettings>::deserialize(
++			data.cbegin(), data.cend(),
++			unexpectedSettingsFds.cbegin(), unexpectedSettingsFds.cend());
++		if (!settingsOut.configurationFile.empty() || !settingsOut.sensorModel.empty()) {
++			cerr << "IPASettings iterator overload accepted an unexpected FD" << endl;
++			return TestFail;
++		}
++
 +		data.push_back(0xa5);
 +		settingsOut =
 +			IPADataSerializer<libcamera::IPASettings>::deserialize(data, fds);
