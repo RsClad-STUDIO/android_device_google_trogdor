@@ -1,11 +1,11 @@
 # Android fstab file for Google Trogdor (SC7180)
 # <src>                                                 <mnt_point>     <type>  <mnt_flags and options>                                 <fs_mgr_flags>
-system                                                  /system         ext4    ro                                                      wait,logical,first_stage_mount,slotselect
-vendor                                                  /vendor         erofs   ro                                                      wait,logical,first_stage_mount,slotselect
-system_ext                                              /system_ext     ext4    ro                                                      wait,logical,first_stage_mount,slotselect
-product                                                 /product        ext4    ro                                                      wait,logical,first_stage_mount,slotselect
-system_dlkm                                             /system_dlkm    erofs   ro                                                      wait,logical,first_stage_mount,slotselect
-vendor_dlkm                                             /vendor_dlkm    erofs   ro                                                      wait,logical,first_stage_mount,slotselect
+system                                                  /system         ext4    ro                                                      wait,logical,first_stage_mount
+vendor                                                  /vendor         erofs   ro                                                      wait,logical,first_stage_mount
+system_ext                                              /system_ext     ext4    ro                                                      wait,logical,first_stage_mount
+product                                                 /product        ext4    ro                                                      wait,logical,first_stage_mount
+system_dlkm                                             /system_dlkm    erofs   ro                                                      wait,logical,first_stage_mount
+vendor_dlkm                                             /vendor_dlkm    erofs   ro                                                      wait,logical,first_stage_mount
 
 /dev/block/by-name/userdata                             /data           f2fs    nodev,noatime,nosuid,inlinecrypt,reserve_root=32768     latemount,wait,formattable,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized,keydirectory=/metadata/vold/metadata_encryption,quota,check,fscompress,checkpoint=fs
 /dev/block/by-name/userdata                             /data           ext4    discard,noatime,noauto_da_alloc,data=ordered,user_xattr,barrier=1,inlinecrypt   latemount,wait,formattable,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized,keydirectory=/metadata/vold/metadata_encryption,quota
