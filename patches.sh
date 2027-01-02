@@ -17,6 +17,14 @@ while IFS= read -r patch_file; do
     rel_repo="$(dirname "${patch_file#$DIFFS_DIR/}")"
     target_repo="$TOP/$rel_repo"
 
+    # The product uses the SC7180-specific read-only Trogdor AIDL HAL.
+    # Keep the legacy QTI patch series in-tree for reference, but never apply
+    # it to a source tree where the generic QTI service is not part of the product.
+    if [ "$rel_repo" = "hardware/qcom/thermal" ]; then
+        echo "--> $rel_repo: skipped (unused by this product)"
+        continue
+    fi
+
     if [ ! -d "$target_repo" ]; then
         echo "[-] Skipping $rel_repo (directory not found)"
         continue
