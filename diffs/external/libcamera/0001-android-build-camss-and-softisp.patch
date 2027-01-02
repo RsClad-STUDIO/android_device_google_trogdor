@@ -2273,4 +2273,102 @@ diff --git a/src/libcamera/control_serializer.cpp b/src/libcamera/control_serial
  
  /**
   * \brief Check if a ControlInfoMap is cached
-
+diff --git a/test/serialization/control_serialization.cpp b/test/serialization/control_serialization.cpp
+--- a/test/serialization/control_serialization.cpp
++++ b/test/serialization/control_serialization.cpp
+@@ -4,11 +4,14 @@
+  *
+  * Serialize and deserialize controls
+  */
+ 
+ #include <iostream>
++#include <string.h>
+ 
++#include <libcamera/ipa/ipa_controls.h>
++
+ #include <libcamera/camera.h>
+ #include <libcamera/control_ids.h>
+ #include <libcamera/controls.h>
+ 
+ #include "libcamera/internal/byte_stream_buffer.h"
+@@ -167,10 +170,80 @@
+ 		if (!equals(list, newList)) {
+ 			cerr << "Deserialized list doesn't match original" << endl;
+ 			return TestFail;
+ 		}
+ 
++		/* Reject malformed control headers before carving out their payloads. */
++		std::vector<uint8_t> malformedInfoData = infoData;
++		struct ipa_controls_header malformedInfoHeader;
++		memcpy(&malformedInfoHeader, malformedInfoData.data(),
++		       sizeof(malformedInfoHeader));
++		malformedInfoHeader.data_offset = 0;
++		memcpy(malformedInfoData.data(), &malformedInfoHeader,
++		       sizeof(malformedInfoHeader));
++
++		ControlSerializer malformedInfoDeserializer(ControlSerializer::Role::Worker);
++		ByteStreamBuffer malformedInfoBuffer(malformedInfoData.data(),
++					     malformedInfoData.size());
++		if (!malformedInfoDeserializer.deserialize<ControlInfoMap>(malformedInfoBuffer).empty() ||
++		    malformedInfoBuffer.overflow()) {
++			cerr << "Malformed ControlInfoMap header was accepted" << endl;
++			return TestFail;
++		}
++
++		/*
++		 * Every malformed list case gets a fresh serializer with the valid
++		 * ControlInfoMap loaded first, as required by the wire protocol.
++		 */
++		auto rejectMalformedList = [&](std::vector<uint8_t> data) {
++			ControlSerializer malformedDeserializer(ControlSerializer::Role::Worker);
++			ByteStreamBuffer validInfoBuffer(infoData.data(), infoData.size());
++			if (malformedDeserializer.deserialize<ControlInfoMap>(validInfoBuffer).empty())
++				return false;
++
++			ByteStreamBuffer malformedBuffer(data.data(), data.size());
++			return malformedDeserializer.deserialize<ControlList>(malformedBuffer).empty() &&
++			       !malformedBuffer.overflow();
++		};
++
++		std::vector<uint8_t> malformedListData = listData;
++		struct ipa_controls_header malformedListHeader;
++		memcpy(&malformedListHeader, malformedListData.data(),
++		       sizeof(malformedListHeader));
++		malformedListHeader.size++;
++		memcpy(malformedListData.data(), &malformedListHeader,
++		       sizeof(malformedListHeader));
++		if (!rejectMalformedList(std::move(malformedListData))) {
++			cerr << "Malformed ControlList header was accepted" << endl;
++			return TestFail;
++		}
++
++		malformedListData = listData;
++		struct ipa_control_list_entry malformedEntry;
++		memcpy(&malformedEntry, malformedListData.data() + sizeof(ipa_controls_header),
++		       sizeof(malformedEntry));
++		malformedEntry.value.type = ControlTypeInteger64;
++		malformedEntry.value.is_array = 1;
++		malformedEntry.value.count = UINT16_MAX;
++		memcpy(malformedListData.data() + sizeof(ipa_controls_header), &malformedEntry,
++		       sizeof(malformedEntry));
++		if (!rejectMalformedList(std::move(malformedListData))) {
++			cerr << "Oversized ControlList value count was accepted" << endl;
++			return TestFail;
++		}
++
++		malformedListData = listData;
++		memcpy(&malformedEntry, malformedListData.data() + sizeof(ipa_controls_header),
++		       sizeof(malformedEntry));
++		malformedEntry.id = UINT32_MAX;
++		memcpy(malformedListData.data() + sizeof(ipa_controls_header), &malformedEntry,
++		       sizeof(malformedEntry));
++		if (!rejectMalformedList(std::move(malformedListData))) {
++			cerr << "Unknown ControlList control ID was accepted" << endl;
++			return TestFail;
++		}
++
+ 		return TestPass;
+ 	}
+ };
+ 
+ TEST_REGISTER(ControlSerializationTest)
