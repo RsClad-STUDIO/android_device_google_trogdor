@@ -1597,21 +1597,7 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
  	static std::tuple<std::vector<uint8_t>, std::vector<SharedFD>>
  	serialize(const std::vector<V> &data, ControlSerializer *cs = nullptr)
  	{
-@@ -136,6 +219,13 @@
- 		return deserialize(data.cbegin(), data.cend(), cs);
- 	}
- 
-+	static std::vector<V> deserialize(std::vector<uint8_t> &data,
-+					  ControlSerializer *cs = nullptr)
-+	{
-+		std::vector<SharedFD> fds;
-+		return deserialize(data.cbegin(), data.cend(), fds.cbegin(), fds.cend(), cs);
-+	}
-+
- 	static std::vector<V> deserialize(std::vector<uint8_t>::const_iterator dataBegin,
- 					  std::vector<uint8_t>::const_iterator dataEnd,
- 					  ControlSerializer *cs = nullptr)
-@@ -144,7 +234,8 @@
+@@ -144,7 +227,8 @@
  		return deserialize(dataBegin, dataEnd, fds.cbegin(), fds.cend(), cs);
  	}
  
@@ -1621,7 +1607,7 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
  					  ControlSerializer *cs = nullptr)
  	{
  		return deserialize(data.cbegin(), data.cend(), fds.cbegin(), fds.cend(), cs);
-@@ -153,29 +244,76 @@
+@@ -153,29 +237,76 @@
  	static std::vector<V> deserialize(std::vector<uint8_t>::const_iterator dataBegin,
  					  std::vector<uint8_t>::const_iterator dataEnd,
  					  std::vector<SharedFD>::const_iterator fdsBegin,
@@ -1710,7 +1696,7 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
  		return ret;
  	}
  };
-@@ -200,6 +338,8 @@
+@@ -200,6 +331,8 @@
  class IPADataSerializer<std::map<K, V>>
  {
  public:
@@ -1719,21 +1705,7 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
  	static std::tuple<std::vector<uint8_t>, std::vector<SharedFD>>
  	serialize(const std::map<K, V> &data, ControlSerializer *cs = nullptr)
  	{
-@@ -242,6 +382,13 @@
- 		return deserialize(data.cbegin(), data.cend(), cs);
- 	}
- 
-+	static std::map<K, V> deserialize(std::vector<uint8_t> &data,
-+					  ControlSerializer *cs = nullptr)
-+	{
-+		std::vector<SharedFD> fds;
-+		return deserialize(data.cbegin(), data.cend(), fds.cbegin(), fds.cend(), cs);
-+	}
-+
- 	static std::map<K, V> deserialize(std::vector<uint8_t>::const_iterator dataBegin,
- 					  std::vector<uint8_t>::const_iterator dataEnd,
- 					  ControlSerializer *cs = nullptr)
-@@ -250,7 +397,8 @@
+@@ -250,7 +383,8 @@
  		return deserialize(dataBegin, dataEnd, fds.cbegin(), fds.cend(), cs);
  	}
  
@@ -1743,7 +1715,7 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
  					  ControlSerializer *cs = nullptr)
  	{
  		return deserialize(data.cbegin(), data.cend(), fds.cbegin(), fds.cend(), cs);
-@@ -259,41 +407,69 @@
+@@ -259,41 +393,69 @@
  	static std::map<K, V> deserialize(std::vector<uint8_t>::const_iterator dataBegin,
  					  std::vector<uint8_t>::const_iterator dataEnd,
  					  std::vector<SharedFD>::const_iterator fdsBegin,
