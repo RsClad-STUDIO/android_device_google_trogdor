@@ -1548,9 +1548,9 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
 +template<typename T>
 +struct IPADataSerializerFDValidator
 +{
-+	static bool validate(std::vector<uint8_t>::const_iterator dataBegin,
-+			     std::vector<uint8_t>::const_iterator dataEnd,
-+			     size_t fdCount)
++	static bool validate(std::vector<uint8_t>::const_iterator,
++			     std::vector<uint8_t>::const_iterator,
++			     size_t)
 +	{
 +		return true;
 +	}
@@ -1567,7 +1567,7 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
 +			return false;
 +
 +		const uint32_t valid = readPOD<uint32_t>(dataBegin, 0, dataEnd);
-+		return valid <= 1 && fdCount == (valid ? 1 : 0);
++		return valid <= 1 && fdCount == (valid ? size_t{ 1 } : size_t{ 0 });
 +	}
 +};
 +
@@ -1582,7 +1582,7 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
 +			return false;
 +
 +		const uint32_t valid = readPOD<uint32_t>(dataBegin, 0, dataEnd);
-+		return valid <= 1 && fdCount == (valid ? 1 : 0);
++		return valid <= 1 && fdCount == (valid ? size_t{ 1 } : size_t{ 0 });
 +	}
 +};
 +
@@ -2538,7 +2538,7 @@ diff --git a/test/serialization/ipa_data_serializer_test.cpp b/test/serializatio
  		return TestPass;
  	}
  
-@@ -256,6 +260,54 @@
+@@ -256,6 +260,49 @@
  		if (testVectorSerdes(vecControlInfoMap, &cs) != TestPass)
  			return TestFail;
  
@@ -2572,12 +2572,7 @@ diff --git a/test/serialization/ipa_data_serializer_test.cpp b/test/serializatio
 +			return TestFail;
 +		}
 +
-+		int rawFd = open("/dev/null", O_RDONLY | O_CLOEXEC);
-+		if (rawFd < 0)
-+			return TestFail;
-+		SharedFD sharedFd(rawFd);
-+		close(rawFd);
-+		std::vector<SharedFD> unexpectedFds{ sharedFd };
++		std::vector<SharedFD> unexpectedFds(1);
 +		std::vector<uint8_t> malformedSharedFd = {
 +			1, 0, 0, 0,
 +			4, 0, 0, 0,
@@ -2593,7 +2588,7 @@ diff --git a/test/serialization/ipa_data_serializer_test.cpp b/test/serializatio
  		return TestPass;
  	}
  
-@@ -319,6 +371,71 @@
+@@ -319,6 +366,71 @@
  		return TestPass;
  	}
  
