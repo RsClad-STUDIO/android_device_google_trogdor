@@ -2018,4 +2018,221 @@ diff --git a/src/libcamera/ipc_pipe_unixsocket.cpp b/src/libcamera/ipc_pipe_unix
  	}
  
  	IPCMessage ipcMessage(payload);
-
+diff --git a/src/libcamera/control_serializer.cpp b/src/libcamera/control_serializer.cpp
+--- a/src/libcamera/control_serializer.cpp
++++ b/src/libcamera/control_serializer.cpp
+@@ -30,8 +30,63 @@
+ namespace libcamera {
+ 
+ LOG_DEFINE_CATEGORY(Serializer)
+ 
++namespace {
++
++bool validateControlsHeader(const ipa_controls_header &hdr, size_t bufferSize,
++			    size_t entrySize)
++{
++	const uint64_t entriesSize = static_cast<uint64_t>(hdr.entries) * entrySize;
++
++	return hdr.size == bufferSize &&
++	       hdr.data_offset >= sizeof(hdr) &&
++	       hdr.data_offset <= hdr.size &&
++	       entriesSize == static_cast<uint64_t>(hdr.data_offset) - sizeof(hdr);
++}
++
++size_t controlTypeSize(ControlType type)
++{
++	switch (type) {
++	case ControlTypeBool:
++		return sizeof(bool);
++	case ControlTypeByte:
++	case ControlTypeString:
++		return sizeof(uint8_t);
++	case ControlTypeUnsigned16:
++		return sizeof(uint16_t);
++	case ControlTypeUnsigned32:
++		return sizeof(uint32_t);
++	case ControlTypeInteger32:
++		return sizeof(int32_t);
++	case ControlTypeInteger64:
++		return sizeof(int64_t);
++	case ControlTypeFloat:
++		return sizeof(float);
++	case ControlTypeRectangle:
++		return sizeof(Rectangle);
++	case ControlTypeSize:
++		return sizeof(Size);
++	case ControlTypePoint:
++		return sizeof(Point);
++	default:
++		return 0;
++	}
++}
++
++bool validateControlValueEntry(const ipa_control_value_entry &entry,
++			       size_t remaining)
++{
++	const size_t elementSize = controlTypeSize(static_cast<ControlType>(entry.type));
++	if (!elementSize || entry.is_array > 1)
++		return false;
++
++	const size_t count = entry.is_array ? entry.count : 1;
++	return count <= remaining / elementSize;
++}
++
++} /* namespace */
++
+ /**
+  * \class ControlSerializer
+  * \brief Serializer and deserializer for control-related classes
+  *
+@@ -393,8 +448,15 @@
+ 						 unsigned int count)
+ {
+ 	ControlValue value;
+ 
++	const size_t elementSize = controlTypeSize(type);
++	const size_t elements = isArray ? count : 1;
++	if (!elementSize || elements > (buffer.size() - buffer.offset()) / elementSize) {
++		LOG(Serializer, Error) << "Invalid control value type or size";
++		return {};
++	}
++
+ 	value.reserve(type, isArray, count);
+ 	buffer.read(value.data());
+ 
+ 	return value;
+@@ -426,8 +488,13 @@
+ 		LOG(Serializer, Error) << "Out of data";
+ 		return {};
+ 	}
+ 
++	if (!validateControlsHeader(*hdr, buffer.size(), sizeof(ipa_control_info_entry))) {
++		LOG(Serializer, Error) << "Invalid ControlInfoMap header";
++		return {};
++	}
++
+ 	auto iter = infoMaps_.find(hdr->handle);
+ 	if (iter != infoMaps_.end()) {
+ 		LOG(Serializer, Debug) << "Use cached ControlInfoMap";
+ 		return iter->second;
+@@ -501,15 +568,19 @@
+ 			(*localIdMap)[entry->id] = controlIds_.back().get();
+ 		}
+ 
+ 		const ControlId *controlId = idMap->at(entry->id);
++		if (!controlId) {
++			LOG(Serializer, Error) << "Unknown ControlInfoMap control ID " << entry->id;
++			return {};
++		}
+-		ASSERT(controlId);
+ 
+ 		const ipa_control_value_entry &min_entry = entry->min;
+ 		const ipa_control_value_entry &max_entry = entry->max;
+ 		const ipa_control_value_entry &def_entry = entry->def;
+ 
++		if (!validateControlValueEntry(min_entry, values.size() - values.offset()) ||
++		    min_entry.offset != values.offset()) {
+-		if (min_entry.offset != values.offset()) {
+ 			LOG(Serializer, Error)
+ 				<< "Bad data, entry offset mismatch (min entry "
+ 				<< i << ")";
+ 			return {};
+@@ -517,9 +588,10 @@
+ 		ControlValue min =
+ 			loadControlValue(values, static_cast<ControlType>(min_entry.type),
+ 					 min_entry.is_array, min_entry.count);
+ 
++		if (!validateControlValueEntry(max_entry, values.size() - values.offset()) ||
++		    max_entry.offset != values.offset()) {
+-		if (max_entry.offset != values.offset()) {
+ 			LOG(Serializer, Error)
+ 				<< "Bad data, entry offset mismatch (max entry "
+ 				<< i << ")";
+ 			return {};
+@@ -527,9 +599,10 @@
+ 		ControlValue max =
+ 			loadControlValue(values, static_cast<ControlType>(max_entry.type),
+ 					 max_entry.is_array, max_entry.count);
+ 
++		if (!validateControlValueEntry(def_entry, values.size() - values.offset()) ||
++		    def_entry.offset != values.offset()) {
+-		if (def_entry.offset != values.offset()) {
+ 			LOG(Serializer, Error)
+ 				<< "Bad data, entry offset mismatch (def entry "
+ 				<< i << ")";
+ 			return {};
+@@ -542,8 +615,14 @@
+ 		/* Create and store the ControlInfo. */
+ 		ctrls.emplace(controlId, ControlInfo(min, max, def));
+ 	}
+ 
++	if (entries.overflow() || values.overflow() ||
++	    entries.offset() != entries.size() || values.offset() != values.size()) {
++		LOG(Serializer, Error) << "ControlInfoMap payload was not consumed exactly";
++		return {};
++	}
++
+ 	/*
+ 	 * Create the ControlInfoMap in the cache, and store the map to handle
+ 	 * association.
+ 	 */
+@@ -571,8 +650,13 @@
+ 		LOG(Serializer, Error) << "Out of data";
+ 		return {};
+ 	}
+ 
++	if (!validateControlsHeader(*hdr, buffer.size(), sizeof(ipa_control_list_entry))) {
++		LOG(Serializer, Error) << "Invalid ControlList header";
++		return {};
++	}
++
+ 	if (hdr->version != IPA_CONTROLS_FORMAT_VERSION) {
+ 		LOG(Serializer, Error)
+ 			<< "Unsupported controls format version "
+ 			<< hdr->version;
+@@ -622,9 +706,9 @@
+ 
+ 		case IPA_CONTROL_ID_MAP_V4L2:
+ 		default:
+ 			if (hdr->entries > 0)
++				LOG(Serializer, Error)
+-				LOG(Serializer, Fatal)
+ 					<< "A list of V4L2 controls requires a ControlInfoMap";
+ 
+ 			return {};
+ 		}
+@@ -645,20 +729,32 @@
+ 			return {};
+ 		}
+ 		const ipa_control_value_entry *entry = &list_entry->value;
+ 
++		if (!validateControlValueEntry(*entry, values.size() - values.offset()) ||
++		    entry->offset != values.offset()) {
+-		if (entry->offset != values.offset()) {
+ 			LOG(Serializer, Error)
++				<< "Bad data, entry offset or value size mismatch (entry "
+-				<< "Bad data, entry offset mismatch (entry "
+ 				<< i << ")";
+ 			return {};
+ 		}
+ 
++		if (!idMap->at(list_entry->id)) {
++			LOG(Serializer, Error) << "Unknown ControlList control ID " << list_entry->id;
++			return {};
++		}
++
+ 		ctrls.set(list_entry->id,
+ 			  loadControlValue(values, static_cast<ControlType>(entry->type),
+ 					   entry->is_array, entry->count));
+ 	}
+ 
++	if (entries.overflow() || values.overflow() ||
++	    entries.offset() != entries.size() || values.offset() != values.size()) {
++		LOG(Serializer, Error) << "ControlList payload was not consumed exactly";
++		return {};
++	}
++
+ 	return ctrls;
+ }
+ 
+ /**
