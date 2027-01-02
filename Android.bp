@@ -49,6 +49,7 @@ license {
 }
 
 subdirs = [
+    "boot",
     "shared/utils/bdaddr",
     "shared/utils/blkpg_resize",
     "shared/utils/qrtr",
