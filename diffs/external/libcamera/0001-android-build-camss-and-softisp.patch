@@ -1856,3 +1856,246 @@ diff --git a/src/libcamera/ipa_data_serializer.cpp b/src/libcamera/ipa_data_seri
  template<>
  FrameBuffer::Plane
  IPADataSerializer<FrameBuffer::Plane>::deserialize(const std::vector<uint8_t> &data,
+
+diff --git a/src/libcamera/ipc_unixsocket.cpp b/src/libcamera/ipc_unixsocket.cpp
+--- a/src/libcamera/ipc_unixsocket.cpp
++++ b/src/libcamera/ipc_unixsocket.cpp
+@@ -24,6 +24,13 @@
+ 
+ namespace libcamera {
+ 
++namespace {
++
++constexpr size_t kMaxIpcPayloadSize = 16 * 1024 * 1024;
++constexpr unsigned int kMaxIpcFds = 32;
++
++} /* namespace */
++
+ LOG_DEFINE_CATEGORY(IPCUnixSocket)
+ 
+ /**
+@@ -178,6 +185,10 @@
+ 	if (!isBound())
+ 		return -ENOTCONN;
+ 
++	if (payload.data.size() > kMaxIpcPayloadSize ||
++	    payload.fds.size() > kMaxIpcFds)
++		return -EMSGSIZE;
++
+ 	Header hdr = {};
+ 	hdr.data = payload.data.size();
+ 	hdr.fds = payload.fds.size();
+@@ -192,6 +203,8 @@
+ 			<< "Failed to send: " << strerror(-ret);
+ 		return ret;
+ 	}
++	if (static_cast<size_t>(ret) != sizeof(hdr))
++		return -EIO;
+ 
+ 	return sendData(payload.data.data(), hdr.data, payload.fds.data(), hdr.fds);
+ }
+@@ -218,6 +231,9 @@
+ 	if (!isBound())
+ 		return -ENOTCONN;
+ 
++	if (!payload)
++		return -EINVAL;
++
+ 	if (!headerReceived_)
+ 		return -EAGAIN;
+ 
+@@ -226,8 +242,16 @@
+ 
+ 	int ret = recvData(payload->data.data(), header_.data,
+ 			   payload->fds.data(), header_.fds);
++	if (ret < 0) {
++		payload->data.clear();
++		payload->fds.clear();
++		if (ret == -EAGAIN) {
++			notifier_->setEnabled(true);
++			return ret;
++		}
++		close();
+-	if (ret < 0)
+ 		return ret;
++	}
+ 
+ 	headerReceived_ = false;
+ 	notifier_->setEnabled(true);
+@@ -243,34 +267,37 @@
+ int IPCUnixSocket::sendData(const void *buffer, size_t length,
+ 			    const int32_t *fds, unsigned int num)
+ {
++	if (num > kMaxIpcFds || (num && !fds))
++		return -EINVAL;
++
++	struct iovec iov[1] = {};
+-	struct iovec iov[1];
+ 	iov[0].iov_base = const_cast<void *>(buffer);
+ 	iov[0].iov_len = length;
+ 
++	std::array<uint8_t, CMSG_SPACE(kMaxIpcFds * sizeof(int))> control = {};
++	struct msghdr msg = {};
+-	std::vector<uint8_t> buf(CMSG_SPACE(num * sizeof(uint32_t)));
+-
+-	struct cmsghdr *cmsg = reinterpret_cast<struct cmsghdr *>(buf.data());
+-	cmsg->cmsg_len = CMSG_LEN(num * sizeof(uint32_t));
+-	cmsg->cmsg_level = SOL_SOCKET;
+-	cmsg->cmsg_type = SCM_RIGHTS;
+-
+-	struct msghdr msg;
+-	msg.msg_name = nullptr;
+-	msg.msg_namelen = 0;
+ 	msg.msg_iov = iov;
+ 	msg.msg_iovlen = 1;
++
++	if (num) {
++		msg.msg_control = control.data();
++		msg.msg_controllen = CMSG_SPACE(num * sizeof(int));
++		struct cmsghdr *cmsg = CMSG_FIRSTHDR(&msg);
++		cmsg->cmsg_len = CMSG_LEN(num * sizeof(int));
++		cmsg->cmsg_level = SOL_SOCKET;
++		cmsg->cmsg_type = SCM_RIGHTS;
++		memcpy(CMSG_DATA(cmsg), fds, num * sizeof(int));
++	}
+-	msg.msg_control = cmsg;
+-	msg.msg_controllen = cmsg->cmsg_len;
+-	msg.msg_flags = 0;
+-	if (fds)
+-		memcpy(CMSG_DATA(cmsg), fds, num * sizeof(uint32_t));
+ 
++	ssize_t ret = sendmsg(fd_.get(), &msg, 0);
++	if (ret < 0) {
++		int error = -errno;
+-	if (sendmsg(fd_.get(), &msg, 0) < 0) {
+-		int ret = -errno;
+ 		LOG(IPCUnixSocket, Error)
++			<< "Failed to sendmsg: " << strerror(-error);
++		return error;
+-			<< "Failed to sendmsg: " << strerror(-ret);
+-		return ret;
+ 	}
++	if (static_cast<size_t>(ret) != length)
++		return -EIO;
+ 
+ 	return 0;
+ }
+@@ -278,36 +305,66 @@
+ int IPCUnixSocket::recvData(void *buffer, size_t length,
+ 			    int32_t *fds, unsigned int num)
+ {
++	if (num > kMaxIpcFds || (num && !fds))
++		return -EINVAL;
++
++	struct iovec iov[1] = {};
+-	struct iovec iov[1];
+ 	iov[0].iov_base = buffer;
+ 	iov[0].iov_len = length;
+ 
++	std::array<uint8_t, CMSG_SPACE(kMaxIpcFds * sizeof(int))> control = {};
++	struct msghdr msg = {};
+-	std::vector<uint8_t> buf(CMSG_SPACE(num * sizeof(uint32_t)));
+-
+-	struct cmsghdr *cmsg = reinterpret_cast<struct cmsghdr *>(buf.data());
+-	cmsg->cmsg_len = CMSG_LEN(num * sizeof(uint32_t));
+-	cmsg->cmsg_level = SOL_SOCKET;
+-	cmsg->cmsg_type = SCM_RIGHTS;
+-
+-	struct msghdr msg;
+-	msg.msg_name = nullptr;
+-	msg.msg_namelen = 0;
+ 	msg.msg_iov = iov;
+ 	msg.msg_iovlen = 1;
++	msg.msg_control = control.data();
++	msg.msg_controllen = control.size();
+-	msg.msg_control = cmsg;
+-	msg.msg_controllen = cmsg->cmsg_len;
+-	msg.msg_flags = 0;
+ 
++	ssize_t ret = recvmsg(fd_.get(), &msg, 0);
++	if (ret < 0) {
++		int error = -errno;
++		if (error != -EAGAIN)
+-	if (recvmsg(fd_.get(), &msg, 0) < 0) {
+-		int ret = -errno;
+-		if (ret != -EAGAIN)
+ 			LOG(IPCUnixSocket, Error)
++				<< "Failed to recvmsg: " << strerror(-error);
++		return error;
++	}
++
++	std::vector<int> receivedFds;
++	bool valid = static_cast<size_t>(ret) == length &&
++		     !(msg.msg_flags & (MSG_TRUNC | MSG_CTRUNC));
++
++	for (struct cmsghdr *cmsg = CMSG_FIRSTHDR(&msg); cmsg;
++	     cmsg = CMSG_NXTHDR(&msg, cmsg)) {
++		if (cmsg->cmsg_level != SOL_SOCKET || cmsg->cmsg_type != SCM_RIGHTS ||
++		    cmsg->cmsg_len < CMSG_LEN(0) ||
++		    cmsg->cmsg_len > msg.msg_controllen) {
++			valid = false;
++			continue;
++		}
++
++		const size_t fdBytes = cmsg->cmsg_len - CMSG_LEN(0);
++		if (fdBytes % sizeof(int)) {
++			valid = false;
++			continue;
++		}
++
++		const size_t fdCount = fdBytes / sizeof(int);
++		const int *received = reinterpret_cast<const int *>(CMSG_DATA(cmsg));
++		for (size_t i = 0; i < fdCount; i++)
++			receivedFds.push_back(received[i]);
++	}
++
++	if (receivedFds.size() != num)
++		valid = false;
++
++	if (!valid) {
++		for (int fd : receivedFds)
++			::close(fd);
++		LOG(IPCUnixSocket, Error) << "Invalid IPC payload length or descriptor metadata";
++		return -EBADMSG;
+-				<< "Failed to recvmsg: " << strerror(-ret);
+-		return ret;
+ 	}
+ 
++	if (num)
++		memcpy(fds, receivedFds.data(), num * sizeof(int));
+-	if (fds)
+-		memcpy(fds, CMSG_DATA(cmsg), num * sizeof(uint32_t));
+ 
+ 	return 0;
+ }
+@@ -317,12 +374,26 @@
+ 	int ret;
+ 
+ 	if (!headerReceived_) {
++		/* Receive and validate the header datagram. */
++		struct iovec iov = { &header_, sizeof(header_) };
++		struct msghdr msg = {};
++		msg.msg_iov = &iov;
++		msg.msg_iovlen = 1;
++		ret = recvmsg(fd_.get(), &msg, 0);
+-		/* Receive the header. */
+-		ret = ::recv(fd_.get(), &header_, sizeof(header_), 0);
+ 		if (ret < 0) {
+ 			ret = -errno;
++			if (ret != -EAGAIN)
++				LOG(IPCUnixSocket, Error)
++					<< "Failed to receive header: " << strerror(-ret);
++			return;
++		}
++
++		if (static_cast<size_t>(ret) != sizeof(header_) ||
++		    (msg.msg_flags & (MSG_TRUNC | MSG_CTRUNC)) ||
++		    (!header_.data && !header_.fds) ||
++		    header_.data > kMaxIpcPayloadSize || header_.fds > kMaxIpcFds) {
++			LOG(IPCUnixSocket, Error) << "Invalid IPC header";
++			close();
+-			LOG(IPCUnixSocket, Error)
+-				<< "Failed to receive header: " << strerror(-ret);
+ 			return;
+ 		}
+ 
