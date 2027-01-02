@@ -1,8 +1,8 @@
 diff --git a/audio/aidl/default/primary/StreamPrimary.cpp b/audio/aidl/default/primary/StreamPrimary.cpp
-index ac0d3020..00000000 100644
+index ac0d3020c7..0000000000 100644
 --- a/audio/aidl/default/primary/StreamPrimary.cpp
 +++ b/audio/aidl/default/primary/StreamPrimary.cpp
-@@ -15,6 +15,7 @@
+@@ -17,6 +17,7 @@
  #define LOG_TAG "AHAL_StreamPrimary"
  
  #include <cstdio>
@@ -10,24 +10,23 @@ index ac0d3020..00000000 100644
  
  #include <Log.h>
  #include <android-base/parseint.h>
-@@ -95,6 +96,25 @@ ::android::status_t StreamPrimary::transfer(void* buffer, size_t frameCount,
-     if (isStubStreamOnWorker()) {
-         return mStubDriver.transfer(buffer, frameCount, actualFrameCount, latencyMs);
-     }
-+    // Homestar's LPASS Quad01 channel map is FL, RL, FR, RR, while Android's
-+    // logical Quad layout is FL, FR, BL, BR. Reorder the two middle S16
-+    // samples for the internal speaker PCM only. This is a permutation, not
-+    // an upmix: native Quad channel content is preserved.
-+    if (!mIsInput && mCurrAlsaDeviceId.first == 0 && mCurrAlsaDeviceId.second == 1 &&
-+        mConfig.has_value() && mConfig->channels == 4 &&
-+        mConfig->format == PCM_FORMAT_S16_LE) {
-+        auto* samples = static_cast<int16_t*>(buffer);
-+        for (size_t frame = 0; frame < frameCount; ++frame) {
-+            const int16_t frontRight = samples[frame * 4 + 1];
-+            samples[frame * 4 + 1] = samples[frame * 4 + 2];
-+            samples[frame * 4 + 2] = frontRight;
-+        }
-+    }
+@@ -100,6 +100,19 @@
      // This is a workaround for the emulator implementation which has a host-side buffer
      // and is not being able to achieve real-time behavior similar to ADSPs (b/302587331).
      if (!mSkipNextTransfer) {
++        // Homestar's LPASS Quad01 channel map is FL, RL, FR, RR, while Android's
++        // logical Quad layout is FL, FR, BL, BR. Reorder the middle S16 samples
++        // for the internal speaker PCM only. This is a permutation, not an upmix.
++        if (!mIsInput && mCurrAlsaDeviceId.first == 0 && mCurrAlsaDeviceId.second == 1 &&
++            mConfig.has_value() && mConfig->channels == 4 &&
++            mConfig->format == PCM_FORMAT_S16_LE) {
++            auto* samples = static_cast<int16_t*>(buffer);
++            for (size_t frame = 0; frame < frameCount; ++frame) {
++                const int16_t frontRight = samples[frame * 4 + 1];
++                samples[frame * 4 + 1] = samples[frame * 4 + 2];
++                samples[frame * 4 + 2] = frontRight;
++            }
++        }
+         RETURN_STATUS_IF_ERROR(
+                 StreamAlsaMonoPipe::transfer(buffer, frameCount, actualFrameCount, latencyMs));
+     } else {
