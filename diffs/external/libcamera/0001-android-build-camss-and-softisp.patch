@@ -800,7 +800,7 @@ new file mode 100644
 index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef741ebfe06
 --- /dev/null
 +++ b/meson_generated/src/libcamera/proxy/softisp_ipa_proxy.cpp
-@@ -0,0 +1,623 @@
+@@ -0,0 +1,627 @@
 +/* SPDX-License-Identifier: LGPL-2.1-or-later */
 +/*
 + * Copyright (C) 2020, Google Inc.
@@ -1071,6 +1071,10 @@ index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef7
 +		LOG(IPAProxy, Error) << "Invalid init response header";
 +		return -EINVAL;
 +	}
++	if (!_ipcOutputBuf.fds().empty()) {
++		LOG(IPAProxy, Error) << "Unexpected FDs in init response";
++		return -EINVAL;
++	}
 +
 +	int32_t _retValue = IPADataSerializer<int32_t>::deserialize(_ipcOutputBuf.data(), 0);
 +
@@ -1144,8 +1148,8 @@ index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef7
 +		return static_cast<int32_t>(_ret);
 +	}
 +
-+	if (_ipcOutputBuf.data().size() != sizeof(int32_t)) {
-+		LOG(IPAProxy, Error) << "Invalid start response size";
++	if (_ipcOutputBuf.data().size() != sizeof(int32_t) || !_ipcOutputBuf.fds().empty()) {
++		LOG(IPAProxy, Error) << "Invalid start response size or FDs";
 +		return -EINVAL;
 +	}
 +
@@ -1194,8 +1198,8 @@ index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef7
 +		return static_cast<int32_t>(_ret);
 +	}
 +
-+	if (_ipcOutputBuf.data().size() < 8) {
-+		LOG(IPAProxy, Error) << "Invalid configure response header";
++	if (_ipcOutputBuf.data().size() < 8 || !_ipcOutputBuf.fds().empty()) {
++		LOG(IPAProxy, Error) << "Invalid configure response header or FDs";
 +		return -EINVAL;
 +	}
 +	const size_t outputSize = _ipcOutputBuf.data().size();
@@ -1365,8 +1369,8 @@ index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef7
 +{
 +
 +
-+	if (dataSize != sizeof(uint32_t)) {
-+		LOG(IPAProxy, Error) << "Invalid params-computed response size";
++	if (dataSize != sizeof(uint32_t) || !fds.empty()) {
++		LOG(IPAProxy, Error) << "Invalid params-computed response size or FDs";
 +		return;
 +	}
 +
@@ -1386,8 +1390,8 @@ index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef7
 +	[[maybe_unused]] const std::vector<SharedFD> &fds)
 +{
 +
-+	if (dataSize < 8) {
-+		LOG(IPAProxy, Error) << "Invalid metadata response header";
++	if (dataSize < 8 || !fds.empty()) {
++		LOG(IPAProxy, Error) << "Invalid metadata response header or FDs";
 +		return;
 +	}
 +
