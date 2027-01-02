@@ -2759,6 +2759,12 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_w
 diff --git a/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl b/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl
 --- a/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl
 +++ b/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl
+@@ -13,4 +13,4 @@
+ 				<< ": not enough {{typename}}, expected "
+ 				<< ({{size}}) << ", got " << ({{dataSize}});
+-			return ret;
++			return {};
+ 		}
 @@ -91,20 +91,23 @@
  	{%- set field_size = (field|bit_width|int / 8)|int %}
  		{{- check_data_size(field_size, 'dataSize', field.mojom_name, 'data')}}
@@ -2773,7 +2779,7 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl b/
 +		const uint32_t {{field.mojom_name}}Valid = readPOD<uint32_t>(m, 0, dataEnd);
 +		if ({{field.mojom_name}}Valid > 1) {
 +			LOG(IPADataSerializer, Error) << "Invalid SharedFD validity flag for " << "{{field.mojom_name}}";
-+			return ret;
++			return {};
 +		}
 +		const size_t {{field.mojom_name}}FdsSize = {{field.mojom_name}}Valid ? 1 : 0;
 +		{{- check_data_size(field.mojom_name + 'FdsSize', 'fdsSize', field.mojom_name, 'fds')}}
