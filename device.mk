@@ -33,6 +33,7 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/emulated_storage.mk)
 # This product has one Depthcharge KERN-A partition. Seamless A/B OTA is
 # intentionally disabled until a real KERN-A/KERN-B boot-control path exists.
 AB_OTA_UPDATER := false
+PRODUCT_VIRTUAL_AB_OTA := false
 
 # Device overlay
 DEVICE_PACKAGE_OVERLAYS := $(DEVICE_PATH)/overlay
