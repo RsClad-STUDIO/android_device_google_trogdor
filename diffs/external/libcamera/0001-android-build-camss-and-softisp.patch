@@ -3009,18 +3009,6 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl b/
  		return ret;
  	}
  {%- endmacro %}
-@@ -300,6 +304,10 @@
- {%- for field in struct.fields -%}
- {{deserializer_field(field, loop)}}
- {%- endfor %}
-+		if (dataSize) {
-+			LOG(IPADataSerializer, Error) << "Trailing data in " << "{{struct|name}}";
-+			return {};
-+		}
- 		return ret;
- 	}
- {%- endmacro %}
-
 @@ -247,19 +251,27 @@
  {%- macro deserializer_fd_simple(struct) %}
  	static {{struct|name_full}}
@@ -3053,6 +3041,17 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl b/
  	}
  {%- endmacro %}
 
+@@ -300,6 +312,10 @@
+ {%- for field in struct.fields -%}
+ {{deserializer_field(field, loop)}}
+ {%- endfor %}
++		if (dataSize) {
++			LOG(IPADataSerializer, Error) << "Trailing data in " << "{{struct|name}}";
++			return {};
++		}
+ 		return ret;
+ 	}
+ {%- endmacro %}
 
 diff --git a/test/serialization/generated_serializer/generated_serializer_test.cpp b/test/serialization/generated_serializer/generated_serializer_test.cpp
 --- a/test/serialization/generated_serializer/generated_serializer_test.cpp
@@ -3068,7 +3067,7 @@ diff --git a/test/serialization/generated_serializer/generated_serializer_test.c
  #include <vector>
  
  #include "test.h"
-@@ -124,10 +126,214 @@
+@@ -124,10 +126,235 @@
  		TEST_SCOPED_ENUM_EQUALITY(v[1], w[1], e);
  		TEST_SCOPED_ENUM_EQUALITY(v[1], w[1], f);
  
