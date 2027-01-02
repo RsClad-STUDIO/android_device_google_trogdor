@@ -2496,7 +2496,7 @@ diff --git a/test/serialization/ipa_data_serializer_test.cpp b/test/serializatio
 diff --git a/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl b/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl
 --- a/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl
 +++ b/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl
-@@ -142,47 +142,96 @@
+@@ -142,47 +142,98 @@
   # \todo Avoid intermediate vectors
   #}
  {%- macro deserialize_call(params, buf, fds, pointer = true, declare = false, iter = false, data_size = '', init_offset = 0) -%}
@@ -2562,6 +2562,7 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tm
 -{%- if loop.first %}
 -	const size_t {{param.mojom_name}}Start = {{ns.size_offset}};
  {%- else %}
++{%- if params|length == 1 %}
 +{%- for param in params %}
 +	[[maybe_unused]] const size_t {{param.mojom_name}}BufSize =
 +		_ipcArgsValid ? _ipcDataSize - _ipcDataOffset : 0;
@@ -2570,6 +2571,7 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tm
 -	const size_t {{param.mojom_name}}Start = {{loop.previtem.mojom_name}}Start + {{loop.previtem.mojom_name}}BufSize;
  {%- endif %}
  {%- endfor %}
++{%- endif %}
 -{% for param in params|with_fds %}
 -{%- if loop.first %}
 -	const size_t {{param.mojom_name}}FdStart = 0;
