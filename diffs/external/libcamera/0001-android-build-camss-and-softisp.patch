@@ -2496,7 +2496,7 @@ diff --git a/test/serialization/ipa_data_serializer_test.cpp b/test/serializatio
 diff --git a/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl b/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl
 --- a/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl
 +++ b/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl
-@@ -141,47 +141,104 @@
+@@ -142,47 +142,104 @@
   # \todo Avoid intermediate vectors
   #}
  {%- macro deserialize_call(params, buf, fds, pointer = true, declare = false, iter = false, data_size = '', init_offset = 0) -%}
