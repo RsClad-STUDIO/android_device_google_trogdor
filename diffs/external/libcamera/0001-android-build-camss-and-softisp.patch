@@ -2543,3 +2543,62 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.h
  {% for method in interface_event.methods %}
  	void {{method.mojom_name}}Handler(
  		std::vector<uint8_t>::const_iterator data,
+diff --git a/src/libcamera/ipa_data_serializer.cpp b/src/libcamera/ipa_data_serializer.cpp
+--- a/src/libcamera/ipa_data_serializer.cpp
++++ b/src/libcamera/ipa_data_serializer.cpp
+@@ -546,15 +546,26 @@
+ 						  [[maybe_unused]] std::vector<uint8_t>::const_iterator dataEnd,
+ 						  std::vector<SharedFD>::const_iterator fdsBegin,
+ 						  std::vector<SharedFD>::const_iterator fdsEnd,
+ 						  [[maybe_unused]] ControlSerializer *cs)
+ {
++	if (std::distance(dataBegin, dataEnd) != 4) {
++		LOG(IPADataSerializer, Error) << "Invalid SharedFD serialization size";
++		return {};
++	}
+-	ASSERT(std::distance(dataBegin, dataEnd) >= 4);
+ 
++	const uint32_t valid = readPOD<uint32_t>(dataBegin, 0, dataEnd);
++	if (valid > 1) {
++		LOG(IPADataSerializer, Error) << "Invalid SharedFD validity flag";
++		return {};
++	}
+-	uint32_t valid = readPOD<uint32_t>(dataBegin, 0, dataEnd);
+ 
++	const auto fdCount = std::distance(fdsBegin, fdsEnd);
++	if ((valid && fdCount != 1) || (!valid && fdCount != 0)) {
++		LOG(IPADataSerializer, Error) << "SharedFD count does not match validity flag";
++		return {};
++	}
+-	ASSERT(!(valid && std::distance(fdsBegin, fdsEnd) < 1));
+ 
+ 	return valid ? *fdsBegin : SharedFD();
+ }
+ 
+ template<>
+@@ -600,13 +611,24 @@
+ 						   std::vector<SharedFD>::const_iterator fdsBegin,
+ 						   [[maybe_unused]] std::vector<SharedFD>::const_iterator fdsEnd,
+ 						   [[maybe_unused]] ControlSerializer *cs)
+ {
+ 	FrameBuffer::Plane ret;
++	if (std::distance(dataBegin, dataEnd) != 12) {
++		LOG(IPADataSerializer, Error) << "Invalid FrameBuffer::Plane serialization size";
++		return ret;
++	}
+ 
++	const uint32_t valid = readPOD<uint32_t>(dataBegin, 0, dataEnd);
++	const auto fdCount = std::distance(fdsBegin, fdsEnd);
++	if (valid > 1 || fdCount != (valid ? 1 : 0)) {
++		LOG(IPADataSerializer, Error) << "Invalid FrameBuffer::Plane FD metadata";
++		return ret;
++	}
++
+ 	ret.fd = IPADataSerializer<SharedFD>::deserialize(dataBegin, dataBegin + 4,
++							  fdsBegin, fdsEnd);
+-							  fdsBegin, fdsBegin + 1);
+ 	ret.offset = readPOD<uint32_t>(dataBegin, 4, dataEnd);
+ 	ret.length = readPOD<uint32_t>(dataBegin, 8, dataEnd);
+ 
+ 	return ret;
+ }
