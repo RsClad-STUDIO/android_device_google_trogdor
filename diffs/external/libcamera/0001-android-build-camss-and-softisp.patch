@@ -2003,9 +2003,13 @@ diff --git a/src/libcamera/ipc_unixsocket.cpp b/src/libcamera/ipc_unixsocket.cpp
 diff --git a/src/libcamera/ipc_pipe_unixsocket.cpp b/src/libcamera/ipc_pipe_unixsocket.cpp
 --- a/src/libcamera/ipc_pipe_unixsocket.cpp
 +++ b/src/libcamera/ipc_pipe_unixsocket.cpp
-@@ -92,8 +92,14 @@
+@@ -88,26 +88,39 @@
+ 	if (ret) {
+ 		LOG(IPCPipe, Error) << "Receive message failed" << ret;
+ 		return;
+ 	}
  
- 	/* \todo Use span to avoid the double copy when callData is found. */
+-	/* \todo Use span to avoid the double copy when callData is found. */
  	if (payload.data.size() < sizeof(IPCMessage::Header)) {
  		LOG(IPCPipe, Error) << "Not enough data received";
 +
@@ -2017,7 +2021,32 @@ diff --git a/src/libcamera/ipc_pipe_unixsocket.cpp b/src/libcamera/ipc_pipe_unix
  		return;
  	}
  
- 	IPCMessage ipcMessage(payload);
++	/*
++	 * Check for a synchronous response before constructing IPCMessage.
++	 * The IPCMessage constructor wraps received descriptors in SharedFD,
++	 * taking ownership of them. A response payload must instead retain
++	 * ownership until it is moved to the waiting caller.
++	 */
++	IPCMessage::Header header;
++	memcpy(&header, payload.data.data(), sizeof(header));
+-	IPCMessage ipcMessage(payload);
+ 
++	auto callData = callData_.find(header.cookie);
+-	auto callData = callData_.find(ipcMessage.header().cookie);
+ 	if (callData != callData_.end()) {
+ 		*callData->second.response = std::move(payload);
+ 		callData->second.done = true;
+ 		return;
+ 	}
+ 
+ 	/* Received unexpected data, this means it's a call from the IPA. */
++	IPCMessage ipcMessage(payload);
+ 	recv.emit(ipcMessage);
+ }
+ 
+ int IPCPipeUnixSocket::call(const IPCUnixSocket::Payload &message,
+ 			    IPCUnixSocket::Payload *response, uint32_t cookie)
+
 diff --git a/src/libcamera/control_serializer.cpp b/src/libcamera/control_serializer.cpp
 --- a/src/libcamera/control_serializer.cpp
 +++ b/src/libcamera/control_serializer.cpp
