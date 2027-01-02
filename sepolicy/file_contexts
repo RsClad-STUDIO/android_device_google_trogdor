@@ -62,6 +62,7 @@
 /vendor/bin/ifconfig									u:object_r:vendor_toolbox_exec:s0
 /vendor/bin/qrtr-cfg									u:object_r:qrtr_exec:s0
 /vendor/bin/qrtr-ns									u:object_r:qrtr_exec:s0
+/vendor/bin/hw/bdaddr						u:object_r:bdaddr_exec:s0
 /vendor/bin/efs-loader						u:object_r:efs_loader_exec:s0
 /vendor/bin/rmtfs									u:object_r:rmtfs_exec:s0
 /vendor/bin/tqftpserv									u:object_r:tqftpserv_exec:s0
