@@ -30,8 +30,9 @@ PRODUCT_SYSTEM_PROPERTIES += \
 # Enable Scoped Storage
 $(call inherit-product, $(SRC_TARGET_DIR)/product/emulated_storage.mk)
 
-# Virtual A/B OTA
-$(call inherit-product, $(SRC_TARGET_DIR)/product/virtual_ab_ota.mk)
+# This product has one Depthcharge KERN-A partition. Seamless A/B OTA is
+# intentionally disabled until a real KERN-A/KERN-B boot-control path exists.
+AB_OTA_UPDATER := false
 
 # Device overlay
 DEVICE_PACKAGE_OVERLAYS := $(DEVICE_PATH)/overlay
@@ -40,14 +41,6 @@ DEVICE_PACKAGE_OVERLAYS := $(DEVICE_PATH)/overlay
 PRODUCT_BUILD_SUPER_PARTITION := true
 PRODUCT_USE_DYNAMIC_PARTITIONS := true
 PRODUCT_USE_DYNAMIC_PARTITION_SIZE := true
-
-# A/B OTA Partitions
-AB_OTA_UPDATER := true
-AB_OTA_PARTITIONS += \
-    product \
-    system \
-    system_ext \
-    vendor
 
 # Soong namespaces
 PRODUCT_SOONG_NAMESPACES += \
@@ -86,10 +79,11 @@ PRODUCT_COPY_FILES += \
     $(DEVICE_PATH)/idc/Vendor_0603_Product_604a.idc:$(TARGET_COPY_OUT_VENDOR)/usr/idc/Vendor_0603_Product_604a.idc \
     $(DEVICE_PATH)/idc/Vendor_04f3_Product_2ec6.idc:$(TARGET_COPY_OUT_VENDOR)/usr/idc/Vendor_04f3_Product_2ec6.idc
 
-# BootControl HAL
+# Single-slot BootControl HAL. The recovery variant is built into the
+# recovery ramdisk; neither service reads/writes Android bootloader_control.
 PRODUCT_PACKAGES += \
-    com.android.hardware.boot \
-    android.hardware.boot-service.default_recovery
+    android.hardware.boot-service.trogdor \
+    android.hardware.boot-service.trogdor_recovery
 
 # Power HAL: use libperfmgr so Android performance hints reach CPUFreq.
 include hardware/google/pixel/power-libperfmgr/aidl/device.mk
