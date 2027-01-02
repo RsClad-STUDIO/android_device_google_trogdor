@@ -1,0 +1,136 @@
+diff --git a/audio_utils/include/audio_utils/ChannelMix.h b/audio_utils/include/audio_utils/ChannelMix.h
+index 7a911b92..00000000 100644
+--- a/audio_utils/include/audio_utils/ChannelMix.h
++++ b/audio_utils/include/audio_utils/ChannelMix.h
+@@ -147,6 +147,49 @@ constexpr bool fillChannelMatrix(audio_channel_mask_t INPUT_CHANNEL_MASK,
+         }
+         return true;
++    } else if constexpr (OUTPUT_CHANNEL_MASK == AUDIO_CHANNEL_OUT_QUAD_BACK) {
++        //   FL  FR  BL  BR
++        size_t index = 0;
++        constexpr size_t FL = 0;
++        constexpr size_t FR = 1;
++        constexpr size_t BL = 2;
++        constexpr size_t BR = 3;
++        constexpr float MINUS_3_DB_IN_FLOAT = M_SQRT1_2;
++
++        for (unsigned tmp = INPUT_CHANNEL_MASK; tmp != 0; ++index) {
++            if (index >= M) return false;
++            const unsigned lowestBit = tmp & -(signed)tmp;
++            matrix[index][FL] = matrix[index][FR] = 0.f;
++            matrix[index][BL] = matrix[index][BR] = 0.f;
++            switch (lowestBit) {
++                case AUDIO_CHANNEL_OUT_FRONT_LEFT:
++                    matrix[index][FL] = 1.f;
++                    if constexpr (INPUT_CHANNEL_MASK == AUDIO_CHANNEL_OUT_STEREO) {
++                        matrix[index][BL] = 1.f;
++                    }
++                    break;
++                case AUDIO_CHANNEL_OUT_FRONT_RIGHT:
++                    matrix[index][FR] = 1.f;
++                    if constexpr (INPUT_CHANNEL_MASK == AUDIO_CHANNEL_OUT_STEREO) {
++                        matrix[index][BR] = 1.f;
++                    }
++                    break;
++                case AUDIO_CHANNEL_OUT_BACK_LEFT:
++                case AUDIO_CHANNEL_OUT_SIDE_LEFT:
++                case AUDIO_CHANNEL_OUT_TOP_BACK_LEFT:
++                case AUDIO_CHANNEL_OUT_TOP_SIDE_LEFT:
++                    matrix[index][BL] = 1.f;
++                    break;
++                case AUDIO_CHANNEL_OUT_BACK_RIGHT:
++                case AUDIO_CHANNEL_OUT_SIDE_RIGHT:
++                case AUDIO_CHANNEL_OUT_TOP_BACK_RIGHT:
++                case AUDIO_CHANNEL_OUT_TOP_SIDE_RIGHT:
++                    matrix[index][BR] = 1.f;
++                    break;
++                case AUDIO_CHANNEL_OUT_FRONT_CENTER:
++                case AUDIO_CHANNEL_OUT_TOP_FRONT_CENTER:
++                case AUDIO_CHANNEL_OUT_BOTTOM_FRONT_CENTER:
++                    matrix[index][FL] = matrix[index][FR] = MINUS_3_DB_IN_FLOAT;
++                    break;
++                case AUDIO_CHANNEL_OUT_BACK_CENTER:
++                case AUDIO_CHANNEL_OUT_TOP_BACK_CENTER:
++                    matrix[index][BL] = matrix[index][BR] = MINUS_3_DB_IN_FLOAT;
++                    break;
++                case AUDIO_CHANNEL_OUT_FRONT_LEFT_OF_CENTER:
++                case AUDIO_CHANNEL_OUT_FRONT_WIDE_LEFT:
++                    matrix[index][FL] = 1.f;
++                    break;
++                case AUDIO_CHANNEL_OUT_FRONT_RIGHT_OF_CENTER:
++                case AUDIO_CHANNEL_OUT_FRONT_WIDE_RIGHT:
++                    matrix[index][FR] = 1.f;
++                    break;
++                // LFE and unsupported height channels are intentionally not
++                // routed to the four full-range speakers.
++            }
++            tmp ^= lowestBit;
++        }
++        return true;
+     } else if constexpr (OUTPUT_CHANNEL_MASK == AUDIO_CHANNEL_OUT_5POINT1) {
+         //   FL  FR  FC  LFE  BL  BR
+         size_t index = 0;
+diff --git a/audio_utils/ChannelMix.cpp b/audio_utils/ChannelMix.cpp
+index 4ea5302f..00000000 100644
+--- a/audio_utils/ChannelMix.cpp
++++ b/audio_utils/ChannelMix.cpp
+@@ -143,6 +143,8 @@ std::shared_ptr<IChannelMix> IChannelMix::create(audio_channel_mask_t outputChan
+      switch (outputChannelMask) {
+      case AUDIO_CHANNEL_OUT_STEREO:
+          return std::make_shared<ChannelMix<AUDIO_CHANNEL_OUT_STEREO>>();
++     case AUDIO_CHANNEL_OUT_QUAD_BACK:
++         return std::make_shared<ChannelMix<AUDIO_CHANNEL_OUT_QUAD_BACK>>();
+      case AUDIO_CHANNEL_OUT_5POINT1:
+          return std::make_shared<ChannelMix<AUDIO_CHANNEL_OUT_5POINT1>>();
+      case AUDIO_CHANNEL_OUT_7POINT1:
+@@ -156,6 +158,7 @@ bool IChannelMix::isOutputChannelMaskSupported(audio_channel_mask_t outputChanne
+     switch (outputChannelMask) {
+     case AUDIO_CHANNEL_OUT_STEREO:
++    case AUDIO_CHANNEL_OUT_QUAD_BACK:
+     case AUDIO_CHANNEL_OUT_5POINT1:
+     case AUDIO_CHANNEL_OUT_7POINT1:
+     case AUDIO_CHANNEL_OUT_7POINT1POINT4:
+diff --git a/audio_utils/tests/channelmix_tests.cpp b/audio_utils/tests/channelmix_tests.cpp
+index 55647153..00000000 100644
+--- a/audio_utils/tests/channelmix_tests.cpp
++++ b/audio_utils/tests/channelmix_tests.cpp
+@@ -20,6 +20,7 @@ static constexpr audio_channel_mask_t kOutputChannelMasks[] = {
+     AUDIO_CHANNEL_OUT_STEREO,
++    AUDIO_CHANNEL_OUT_QUAD_BACK,
+     AUDIO_CHANNEL_OUT_5POINT1, // AUDIO_CHANNEL_OUT_5POINT1_BACK
+     AUDIO_CHANNEL_OUT_7POINT1,
+     AUDIO_CHANNEL_OUT_7POINT1POINT4,
+@@ -424,6 +425,26 @@ INSTANTIATE_TEST_SUITE_P(
+                     std::to_string(index);
+             return name;
+         });
+ 
++TEST(channelmix, stereo_to_quad_duplicates_left_and_right_to_rear_pair) {
++    using namespace ::android::audio_utils::channels;
++    auto channelMix = IChannelMix::create(AUDIO_CHANNEL_OUT_QUAD_BACK);
++    ASSERT_NE(nullptr, channelMix);
++
++    const float input[] = {0.25f, -0.5f};
++    float output[4]{};
++    ASSERT_TRUE(channelMix->process(input, output, 1, false, AUDIO_CHANNEL_OUT_STEREO));
++
++    EXPECT_FLOAT_EQ(0.25f, output[0]);  // FL
++    EXPECT_FLOAT_EQ(-0.5f, output[1]);  // FR
++    EXPECT_FLOAT_EQ(0.25f, output[2]);  // BL
++    EXPECT_FLOAT_EQ(-0.5f, output[3]);  // BR
++}
++
++TEST(channelmix, native_quad_channels_are_preserved) {
++    using namespace ::android::audio_utils::channels;
++    auto channelMix = IChannelMix::create(AUDIO_CHANNEL_OUT_QUAD_BACK);
++    ASSERT_NE(nullptr, channelMix);
++
++    const float input[] = {0.1f, 0.2f, 0.3f, 0.4f};
++    float output[4]{};
++    ASSERT_TRUE(channelMix->process(input, output, 1, false, AUDIO_CHANNEL_OUT_QUAD_BACK));
++    for (size_t i = 0; i < 4; ++i) EXPECT_FLOAT_EQ(input[i], output[i]);
++}
++
+ // --------------------------------------------------------------------------------------
+ 
+ using StereoDownMix = android::audio_utils::channels::ChannelMix<AUDIO_CHANNEL_OUT_STEREO>;
