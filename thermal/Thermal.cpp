@@ -74,9 +74,17 @@ const std::vector<SensorConfig>& Sensors() {
                               "gpuss" + std::to_string(i) + "-thermal", thresholds});
         }
 
+        std::array<float, kSeverityCount> skinThresholds;
+        skinThresholds.fill(NaN());
+        // Homestar skin trips from sc7180-trogdor-homestar.dtsi:
+        // 55/58 C passive and 73 C critical.
+        skinThresholds[2] = 55.0f;
+        skinThresholds[3] = 58.0f;
+        skinThresholds[6] = 73.0f;
+        result.push_back({"skin", TemperatureType::SKIN, "skin-temp-thermal", skinThresholds});
+
         std::array<float, kSeverityCount> unavailable;
         unavailable.fill(NaN());
-        result.push_back({"skin", TemperatureType::SKIN, "skin-temp-thermal", unavailable});
         result.push_back({"battery", TemperatureType::BATTERY, "", unavailable});
         return result;
     }();
