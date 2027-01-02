@@ -2602,3 +2602,89 @@ diff --git a/src/libcamera/ipa_data_serializer.cpp b/src/libcamera/ipa_data_seri
  
  	return ret;
  }
+diff --git a/test/serialization/ipa_data_serializer_test.cpp b/test/serialization/ipa_data_serializer_test.cpp
+--- a/test/serialization/ipa_data_serializer_test.cpp
++++ b/test/serialization/ipa_data_serializer_test.cpp
+@@ -138,10 +138,14 @@
+ 
+ 		ret = testPod();
+ 		if (ret != TestPass)
+ 			return ret;
+ 
++		ret = testMalformed();
++		if (ret != TestPass)
++			return ret;
++
+ 		return TestPass;
+ 	}
+ 
+ private:
+ 	ControlList generateControlList(const ControlInfoMap &infoMap)
+@@ -317,10 +321,67 @@
+ 			return TestFail;
+ 
+ 		return TestPass;
+ 	}
+ 
++	int testMalformed()
++	{
++		std::vector<SharedFD> noFds;
++
++		/* A truncated POD must fail without reading beyond the input. */
++		std::vector<uint8_t> shortPod = { 0x01, 0x02, 0x03 };
++		if (IPADataSerializer<uint32_t>::deserialize(shortPod) != 0) {
++			cerr << "Truncated POD was not rejected" << endl;
++			return TestFail;
++		}
++
++		/* An attacker-controlled element count must not trigger a large allocation. */
++		std::vector<uint8_t> hugeVector;
++		appendPOD<uint32_t>(hugeVector, std::numeric_limits<uint32_t>::max());
++		if (!IPADataSerializer<std::vector<uint8_t>>::deserialize(hugeVector).empty()) {
++			cerr << "Oversized vector count was not rejected" << endl;
++			return TestFail;
++		}
++
++		/* Element data and FD lengths must fit their remaining ranges. */
++		std::vector<uint8_t> badVector;
++		appendPOD<uint32_t>(badVector, 1);
++		appendPOD<uint32_t>(badVector, 16);
++		appendPOD<uint32_t>(badVector, 0);
++		if (!IPADataSerializer<std::vector<uint8_t>>::deserialize(badVector).empty()) {
++			cerr << "Out-of-range vector element was not rejected" << endl;
++			return TestFail;
++		}
++
++		std::vector<uint8_t> hugeMap;
++		appendPOD<uint32_t>(hugeMap, std::numeric_limits<uint32_t>::max());
++		if (!IPADataSerializer<std::map<uint32_t, uint32_t>>::deserialize(hugeMap).empty()) {
++			cerr << "Oversized map count was not rejected" << endl;
++			return TestFail;
++		}
++
++		std::vector<uint8_t> invalidFdFlag;
++		appendPOD<uint32_t>(invalidFdFlag, 2);
++		if (IPADataSerializer<SharedFD>::deserialize(invalidFdFlag, noFds).isValid()) {
++			cerr << "Invalid SharedFD flag was accepted" << endl;
++			return TestFail;
++		}
++
++		std::vector<uint8_t> invalidPlane;
++		appendPOD<uint32_t>(invalidPlane, 1);
++		appendPOD<uint32_t>(invalidPlane, 0);
++		appendPOD<uint32_t>(invalidPlane, 4096);
++		FrameBuffer::Plane plane =
++			IPADataSerializer<FrameBuffer::Plane>::deserialize(invalidPlane, noFds);
++		if (plane.fd.isValid()) {
++			cerr << "FrameBuffer plane with missing FD was accepted" << endl;
++			return TestFail;
++		}
++
++		return TestPass;
++	}
++
+ 	int testPod()
+ 	{
+ 		uint32_t u32min = std::numeric_limits<uint32_t>::min();
+ 		uint32_t u32max = std::numeric_limits<uint32_t>::max();
+ 		uint32_t u32one = 1;
