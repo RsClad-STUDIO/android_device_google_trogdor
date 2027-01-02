@@ -6,6 +6,8 @@
 
 #include <aidl/android/hardware/boot/BnBootControl.h>
 
+#include <string>
+
 namespace aidl::android::hardware::boot {
 
 class BootControl final : public BnBootControl {
