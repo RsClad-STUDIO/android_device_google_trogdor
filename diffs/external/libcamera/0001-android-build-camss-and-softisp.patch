@@ -793,7 +793,7 @@ new file mode 100644
 index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef741ebfe06
 --- /dev/null
 +++ b/meson_generated/src/libcamera/proxy/softisp_ipa_proxy.cpp
-@@ -0,0 +1,601 @@
+@@ -0,0 +1,616 @@
 +/* SPDX-License-Identifier: LGPL-2.1-or-later */
 +/*
 + * Copyright (C) 2020, Google Inc.
