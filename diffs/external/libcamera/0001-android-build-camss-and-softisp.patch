@@ -2496,7 +2496,7 @@ diff --git a/test/serialization/ipa_data_serializer_test.cpp b/test/serializatio
 diff --git a/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl b/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl
 --- a/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl
 +++ b/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl
-@@ -142,47 +142,98 @@
+@@ -142,47 +142,101 @@
   # \todo Avoid intermediate vectors
   #}
  {%- macro deserialize_call(params, buf, fds, pointer = true, declare = false, iter = false, data_size = '', init_offset = 0) -%}
@@ -2581,8 +2581,11 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tm
 +{%- for param in params %}
 +	const size_t {{param.mojom_name}}Start = _ipcDataOffset;
 +	if (_ipcArgsValid) {
-+		if ({{param.mojom_name}}BufSize == 0 ||
-+		    _ipcDataOffset > _ipcDataSize ||
++{%- if not param|is_str %}
++		if ({{param.mojom_name}}BufSize == 0)
++			_ipcArgsValid = false;
++{%- endif %}
++		if (_ipcDataOffset > _ipcDataSize ||
 +		    {{param.mojom_name}}BufSize > _ipcDataSize - _ipcDataOffset) {
 +			_ipcArgsValid = false;
 +		} else {
