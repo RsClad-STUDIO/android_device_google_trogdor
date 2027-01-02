@@ -2898,7 +2898,7 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.c
 diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_worker.cpp.tmpl b/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_worker.cpp.tmpl
 --- a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_worker.cpp.tmpl
 +++ b/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_worker.cpp.tmpl
-@@ -86,6 +86,21 @@
+@@ -86,6 +86,35 @@
  			controlSerializer_.reset();
  {%- endif %}
  		{{proxy_funcs.deserialize_call(method|method_param_inputs, '_ipcMessage.data()', '_ipcMessage.fds()', false, true)|indent(16, true)}}
