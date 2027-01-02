@@ -34,6 +34,7 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/emulated_storage.mk)
 # intentionally disabled until a real KERN-A/KERN-B boot-control path exists.
 AB_OTA_UPDATER := false
 PRODUCT_VIRTUAL_AB_OTA := false
+PRODUCT_VENDOR_PROPERTIES += ro.virtual_ab.enabled=false
 
 # Device overlay
 DEVICE_PACKAGE_OVERLAYS := $(DEVICE_PATH)/overlay
