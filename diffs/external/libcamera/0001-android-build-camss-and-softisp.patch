@@ -1082,8 +1082,10 @@ index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef7
 +		return -EINVAL;
 +	}
 +	remaining -= ccmEnabledBufSize;
-+	if (lscEnabledBufSize != remaining) {
-+		LOG(IPAProxy, Error) << "Invalid init response LSC flag size";
++	if (ipaControlsBufSize < sizeof(uint32_t) ||
++	    ccmEnabledBufSize != sizeof(bool) ||
++	    lscEnabledBufSize != sizeof(bool) || lscEnabledBufSize != remaining) {
++		LOG(IPAProxy, Error) << "Invalid init response field sizes";
 +		return -EINVAL;
 +	}
 +
@@ -1135,12 +1137,12 @@ index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef7
 +		return static_cast<int32_t>(_ret);
 +	}
 +
++	if (_ipcOutputBuf.data().size() != sizeof(int32_t)) {
++		LOG(IPAProxy, Error) << "Invalid start response size";
++		return -EINVAL;
++	}
++
 +	int32_t _retValue = IPADataSerializer<int32_t>::deserialize(_ipcOutputBuf.data(), 0);
-+
-+
-+
-+
-+
 +
 +	return _retValue;
 +
@@ -1185,9 +1187,18 @@ index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef7
 +		return static_cast<int32_t>(_ret);
 +	}
 +
++	if (_ipcOutputBuf.data().size() < 8) {
++		LOG(IPAProxy, Error) << "Invalid configure response header";
++		return -EINVAL;
++	}
++	const size_t outputSize = _ipcOutputBuf.data().size();
++	const size_t ipaControlsBufSize = readPOD<uint32_t>(_ipcOutputBuf.data(), 4);
++	if (ipaControlsBufSize != outputSize - 8) {
++		LOG(IPAProxy, Error) << "Invalid configure response controls size";
++		return -EINVAL;
++	}
++
 +	int32_t _retValue = IPADataSerializer<int32_t>::deserialize(_ipcOutputBuf.data(), 0);
-+
-+
 +
 +	const size_t ipaControlsStart = 4;
 +
@@ -1340,8 +1351,12 @@ index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef7
 +{
 +
 +
-+	const size_t frameStart = 0;
++	if (dataSize != sizeof(uint32_t)) {
++		LOG(IPAProxy, Error) << "Invalid params-computed response size";
++		return;
++	}
 +
++	const size_t frameStart = 0;
 +
 +	uint32_t frame =
 +        IPADataSerializer<uint32_t>::deserialize(
@@ -1366,7 +1381,7 @@ index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef7
 +	const size_t metadataBufSize = readPOD<uint32_t>(data, 4, data + dataSize);
 +	const size_t payloadSize = dataSize - 8;
 +	if (frameBufSize != sizeof(uint32_t) || frameBufSize > payloadSize ||
-+	    metadataBufSize != payloadSize - frameBufSize) {
++	    metadataBufSize < 8 || metadataBufSize != payloadSize - frameBufSize) {
 +		LOG(IPAProxy, Error) << "Invalid metadata response payload sizes";
 +		return;
 +	}
