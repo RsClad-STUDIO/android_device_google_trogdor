@@ -451,7 +451,7 @@ new file mode 100644
 index 0000000000000000000000000000000000000000..27c42a4b25f7710b7a65742b792c087e0997bf82
 --- /dev/null
 +++ b/meson_generated/include/libcamera/ipa/softisp_ipa_proxy.h
-@@ -0,0 +1,218 @@
+@@ -0,0 +1,225 @@
 +/* SPDX-License-Identifier: LGPL-2.1-or-later */
 +/*
 + * Copyright (C) 2020, Google Inc.
@@ -638,6 +638,13 @@ index 0000000000000000000000000000000000000000..27c42a4b25f7710b7a65742b792c087e
 +
 +
 +private:
++	uint32_t nextCookie()
++	{
++		if (!seq_)
++			seq_ = 1;
++		return seq_++;
++	}
++
 +	void recvMessage(const IPCMessage &data);
 +
 +
@@ -793,7 +800,7 @@ new file mode 100644
 index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef741ebfe06
 --- /dev/null
 +++ b/meson_generated/src/libcamera/proxy/softisp_ipa_proxy.cpp
-@@ -0,0 +1,616 @@
+@@ -0,0 +1,623 @@
 +/* SPDX-License-Identifier: LGPL-2.1-or-later */
 +/*
 + * Copyright (C) 2020, Google Inc.
@@ -970,7 +977,7 @@ index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef7
 +
 +IPAProxySoftIspIsolated::IPAProxySoftIspIsolated(IPAModule *ipam, const CameraManager &cm)
 +	: IPAProxySoftIsp(ipam, cm),
-+	  controlSerializer_(ControlSerializer::Role::Proxy), seq_(0)
++	  controlSerializer_(ControlSerializer::Role::Proxy), seq_(1)
 +{
 +	LOG(IPAProxy, Debug)
 +		<< "initializing softisp proxy in isolation: loading IPA from "
@@ -999,7 +1006,7 @@ index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef7
 +{
 +	if (ipc_) {
 +		IPCMessage::Header header =
-+			{ static_cast<uint32_t>(_SoftIspCmd::Exit), seq_++ };
++			{ static_cast<uint32_t>(_SoftIspCmd::Exit), nextCookie() };
 +		IPCMessage msg(header);
 +		ipc_->sendAsync(msg);
 +	}
@@ -1016,7 +1023,7 @@ index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef7
 +	bool *ccmEnabled,
 +	bool *lscEnabled)
 +{
-+	IPCMessage::Header _header = { static_cast<uint32_t>(_SoftIspCmd::Init), seq_++ };
++	IPCMessage::Header _header = { static_cast<uint32_t>(_SoftIspCmd::Init), nextCookie() };
 +	IPCMessage _ipcInputBuf(_header);
 +	IPCMessage _ipcOutputBuf;
 +
@@ -1124,7 +1131,7 @@ index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef7
 +
 +int32_t IPAProxySoftIspIsolated::start()
 +{
-+	IPCMessage::Header _header = { static_cast<uint32_t>(_SoftIspCmd::Start), seq_++ };
++	IPCMessage::Header _header = { static_cast<uint32_t>(_SoftIspCmd::Start), nextCookie() };
 +	IPCMessage _ipcInputBuf(_header);
 +	IPCMessage _ipcOutputBuf;
 +
@@ -1151,7 +1158,7 @@ index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef7
 +
 +void IPAProxySoftIspIsolated::stop()
 +{
-+	IPCMessage::Header _header = { static_cast<uint32_t>(_SoftIspCmd::Stop), seq_++ };
++	IPCMessage::Header _header = { static_cast<uint32_t>(_SoftIspCmd::Stop), nextCookie() };
 +	IPCMessage _ipcInputBuf(_header);
 +
 +
@@ -1170,7 +1177,7 @@ index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef7
 +	ControlInfoMap *ipaControls)
 +{
 +	controlSerializer_.reset();
-+	IPCMessage::Header _header = { static_cast<uint32_t>(_SoftIspCmd::Configure), seq_++ };
++	IPCMessage::Header _header = { static_cast<uint32_t>(_SoftIspCmd::Configure), nextCookie() };
 +	IPCMessage _ipcInputBuf(_header);
 +	IPCMessage _ipcOutputBuf;
 +
@@ -1221,7 +1228,7 @@ index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef7
 +	const uint32_t frame,
 +	const ControlList &sensorControls)
 +{
-+	IPCMessage::Header _header = { static_cast<uint32_t>(_SoftIspCmd::QueueRequest), seq_++ };
++	IPCMessage::Header _header = { static_cast<uint32_t>(_SoftIspCmd::QueueRequest), nextCookie() };
 +	IPCMessage _ipcInputBuf(_header);
 +
 +
@@ -1248,7 +1255,7 @@ index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef7
 +void IPAProxySoftIspIsolated::computeParams(
 +	const uint32_t frame)
 +{
-+	IPCMessage::Header _header = { static_cast<uint32_t>(_SoftIspCmd::ComputeParams), seq_++ };
++	IPCMessage::Header _header = { static_cast<uint32_t>(_SoftIspCmd::ComputeParams), nextCookie() };
 +	IPCMessage _ipcInputBuf(_header);
 +
 +
@@ -1271,7 +1278,7 @@ index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef7
 +	const uint32_t bufferId,
 +	const ControlList &sensorControls)
 +{
-+	IPCMessage::Header _header = { static_cast<uint32_t>(_SoftIspCmd::ProcessStats), seq_++ };
++	IPCMessage::Header _header = { static_cast<uint32_t>(_SoftIspCmd::ProcessStats), nextCookie() };
 +	IPCMessage _ipcInputBuf(_header);
 +
 +
@@ -1303,6 +1310,13 @@ index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef7
 +
 +void IPAProxySoftIspIsolated::recvMessage(const IPCMessage &data)
 +{
++	/* Worker-originated events must use the reserved zero cookie. */
++	if (data.header().cookie != 0) {
++		LOG(IPAProxy, Error) << "Unexpected IPC event cookie "
++				    << data.header().cookie;
++		return;
++	}
++
 +	size_t dataSize = data.data().size();
 +	_SoftIspEventCmd _cmd = static_cast<_SoftIspEventCmd>(data.header().cmd);
 +
