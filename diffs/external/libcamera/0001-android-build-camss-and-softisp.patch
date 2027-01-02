@@ -2498,7 +2498,7 @@ diff --git a/test/serialization/ipa_data_serializer_test.cpp b/test/serializatio
  		return TestPass;
  	}
  
-@@ -319,6 +323,68 @@
+@@ -319,6 +323,71 @@
  		return TestPass;
  	}
  
@@ -2508,24 +2508,27 @@ diff --git a/test/serialization/ipa_data_serializer_test.cpp b/test/serializatio
 +		std::vector<std::vector<uint8_t>> malformedVectors = {
 +			{ 1, 0, 0, 0 },
 +			{ 0xff, 0xff, 0xff, 0xff },
-+			{ 1, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-+			  4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
++
 +			{ 1, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0 },
 +			{ 1, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
 +			{ 0, 0, 0, 0, 0xaa },
 +		};
 +		for (auto data : malformedVectors) {
-+			if (!IPADataSerializer<std::vector<uint32_t>>::deserialize(data, fds).empty())
++			if (!IPADataSerializer<std::vector<uint32_t>>::deserialize(
++				    data, fds).empty())
 +				return TestFail;
 +		}
 +
 +		std::vector<std::vector<uint8_t>> malformedMaps = {
 +			{ 1, 0, 0, 0 },
 +			{ 0xff, 0xff, 0xff, 0xff },
++			{ 1, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
++			  4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
 +			{ 0, 0, 0, 0, 0xaa },
 +		};
 +		for (auto data : malformedMaps) {
-+			if (!IPADataSerializer<std::map<uint32_t, uint32_t>>::deserialize(data, fds).empty())
++			if (!IPADataSerializer<std::map<uint32_t, uint32_t>>::deserialize(
++				    data, fds).empty())
 +				return TestFail;
 +		}
 +
@@ -2567,7 +2570,6 @@ diff --git a/test/serialization/ipa_data_serializer_test.cpp b/test/serializatio
  	int testPod()
  	{
  		uint32_t u32min = std::numeric_limits<uint32_t>::min();
-
 diff --git a/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl b/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl
 --- a/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl
 +++ b/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl
