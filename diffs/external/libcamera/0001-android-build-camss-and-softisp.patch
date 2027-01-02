@@ -2292,7 +2292,7 @@ diff --git a/test/serialization/control_serialization.cpp b/test/serialization/c
  #include <libcamera/controls.h>
  
  #include "libcamera/internal/byte_stream_buffer.h"
-@@ -167,10 +171,74 @@
+@@ -167,10 +171,77 @@
  		if (!equals(list, newList)) {
  			cerr << "Deserialized list doesn't match original" << endl;
  			return TestFail;
@@ -2305,7 +2305,8 @@ diff --git a/test/serialization/control_serialization.cpp b/test/serialization/c
 +		memcpy(malformedInfoData.data(), &malformedInfoHeader, sizeof(malformedInfoHeader));
 +
 +		ControlSerializer malformedInfoDeserializer(ControlSerializer::Role::Worker);
-+		ByteStreamBuffer malformedInfoBuffer(malformedInfoData.data(), malformedInfoData.size());
++		ByteStreamBuffer malformedInfoBuffer(static_cast<const uint8_t *>(malformedInfoData.data()),
++					     malformedInfoData.size());
 +		if (!malformedInfoDeserializer.deserialize<ControlInfoMap>(malformedInfoBuffer).empty() ||
 +		    malformedInfoBuffer.overflow()) {
 +			cerr << "Malformed ControlInfoMap header was accepted" << endl;
@@ -2318,11 +2319,13 @@ diff --git a/test/serialization/control_serialization.cpp b/test/serialization/c
 +		 */
 +		auto rejectMalformedList = [&](std::vector<uint8_t> data) {
 +			ControlSerializer malformedDeserializer(ControlSerializer::Role::Worker);
-+			ByteStreamBuffer validInfoBuffer(infoData.data(), infoData.size());
++			ByteStreamBuffer validInfoBuffer(static_cast<const uint8_t *>(infoData.data()),
++						 infoData.size());
 +			if (malformedDeserializer.deserialize<ControlInfoMap>(validInfoBuffer).empty())
 +				return false;
 +
-+			ByteStreamBuffer malformedBuffer(data.data(), data.size());
++			ByteStreamBuffer malformedBuffer(static_cast<const uint8_t *>(data.data()),
++						 data.size());
 +			return malformedDeserializer.deserialize<ControlList>(malformedBuffer).empty() &&
 +			       !malformedBuffer.overflow();
 +		};
