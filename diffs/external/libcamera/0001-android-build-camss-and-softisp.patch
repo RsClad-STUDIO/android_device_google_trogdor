@@ -2916,6 +2916,20 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_w
 +{%- endif %}
 +				break;
 +			}
+++{%- else %}
++			if (!_ipcMessage.data().empty() || !_ipcMessage.fds().empty()) {
++				LOG({{proxy_worker_name}}, Error) << "Unexpected IPC payload for {{method.mojom_name}}";
++{%- if not method|is_async %}
++				IPCMessage::Header _errorHeader = {
++					_ipcMessage.header().cmd, _ipcMessage.header().cookie
++				};
++				IPCMessage _errorResponse(_errorHeader);
++				int _errorSend = socket_.send(_errorResponse.payload());
++				if (_errorSend < 0)
++					LOG({{proxy_worker_name}}, Error) << "Failed to reject unexpected IPC payload: " << _errorSend;
++{%- endif %}
++				break;
++			}
 +{%- endif %}
  {% for param in method|method_param_outputs %}
  			{{param|name}} {{param.mojom_name}};
