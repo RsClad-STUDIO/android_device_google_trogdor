@@ -2276,13 +2276,14 @@ diff --git a/src/libcamera/control_serializer.cpp b/src/libcamera/control_serial
 diff --git a/test/serialization/control_serialization.cpp b/test/serialization/control_serialization.cpp
 --- a/test/serialization/control_serialization.cpp
 +++ b/test/serialization/control_serialization.cpp
-@@ -4,11 +4,14 @@
+@@ -4,11 +4,15 @@
   *
   * Serialize and deserialize controls
   */
  
  #include <iostream>
 +#include <string.h>
++#include <utility>
  
 +#include <libcamera/ipa/ipa_controls.h>
 +
@@ -2291,24 +2292,20 @@ diff --git a/test/serialization/control_serialization.cpp b/test/serialization/c
  #include <libcamera/controls.h>
  
  #include "libcamera/internal/byte_stream_buffer.h"
-@@ -167,10 +170,80 @@
+@@ -167,10 +171,74 @@
  		if (!equals(list, newList)) {
  			cerr << "Deserialized list doesn't match original" << endl;
  			return TestFail;
  		}
  
-+		/* Reject malformed control headers before carving out their payloads. */
 +		std::vector<uint8_t> malformedInfoData = infoData;
 +		struct ipa_controls_header malformedInfoHeader;
-+		memcpy(&malformedInfoHeader, malformedInfoData.data(),
-+		       sizeof(malformedInfoHeader));
++		memcpy(&malformedInfoHeader, malformedInfoData.data(), sizeof(malformedInfoHeader));
 +		malformedInfoHeader.data_offset = 0;
-+		memcpy(malformedInfoData.data(), &malformedInfoHeader,
-+		       sizeof(malformedInfoHeader));
++		memcpy(malformedInfoData.data(), &malformedInfoHeader, sizeof(malformedInfoHeader));
 +
 +		ControlSerializer malformedInfoDeserializer(ControlSerializer::Role::Worker);
-+		ByteStreamBuffer malformedInfoBuffer(malformedInfoData.data(),
-+					     malformedInfoData.size());
++		ByteStreamBuffer malformedInfoBuffer(malformedInfoData.data(), malformedInfoData.size());
 +		if (!malformedInfoDeserializer.deserialize<ControlInfoMap>(malformedInfoBuffer).empty() ||
 +		    malformedInfoBuffer.overflow()) {
 +			cerr << "Malformed ControlInfoMap header was accepted" << endl;
@@ -2332,11 +2329,9 @@ diff --git a/test/serialization/control_serialization.cpp b/test/serialization/c
 +
 +		std::vector<uint8_t> malformedListData = listData;
 +		struct ipa_controls_header malformedListHeader;
-+		memcpy(&malformedListHeader, malformedListData.data(),
-+		       sizeof(malformedListHeader));
++		memcpy(&malformedListHeader, malformedListData.data(), sizeof(malformedListHeader));
 +		malformedListHeader.size++;
-+		memcpy(malformedListData.data(), &malformedListHeader,
-+		       sizeof(malformedListHeader));
++		memcpy(malformedListData.data(), &malformedListHeader, sizeof(malformedListHeader));
 +		if (!rejectMalformedList(std::move(malformedListData))) {
 +			cerr << "Malformed ControlList header was accepted" << endl;
 +			return TestFail;
@@ -2372,3 +2367,4 @@ diff --git a/test/serialization/control_serialization.cpp b/test/serialization/c
  };
  
  TEST_REGISTER(ControlSerializationTest)
+
