@@ -11,7 +11,7 @@ diff --git a/Android.bp b/Android.bp
 index 4bf7e3b2a1fd5ed2d49cba8f825df8fe2bdd2f46..71278e13d67c1c7b9f904b818cbbd1ab83ad8197 100644
 --- a/Android.bp
 +++ b/Android.bp
-@@ -23,7 +23,7 @@ cc_library_shared {
+@@ -23,7 + cc_library_shared {,7 @@undefined
      name: "libcamera",
      srcs: [
          "meson_generated/src/libcamera/*.cpp",
@@ -20,7 +20,7 @@ index 4bf7e3b2a1fd5ed2d49cba8f825df8fe2bdd2f46..71278e13d67c1c7b9f904b818cbbd1ab
          "src/libcamera/bayer_format.cpp",
          "src/libcamera/byte_stream_buffer.cpp",
          "src/libcamera/camera.cpp",
-@@ -63,9 +63,12 @@ cc_library_shared {
+@@ -63,9 + cc_library_shared {,12 @@undefined
          "src/libcamera/media_object.cpp",
          "src/libcamera/media_pipeline.cpp",
          "src/libcamera/orientation.cpp",
@@ -36,7 +36,7 @@ index 4bf7e3b2a1fd5ed2d49cba8f825df8fe2bdd2f46..71278e13d67c1c7b9f904b818cbbd1ab
          "src/libcamera/pipeline_handler.cpp",
          "src/libcamera/pixel_format.cpp",
          "src/libcamera/process.cpp",
-@@ -94,10 +97,7 @@ cc_library_shared {
+@@ -94,10 + cc_library_shared {,7 @@undefined
          "-Wthread-safety",
          "-std=c++20",
      ],
@@ -48,7 +48,7 @@ index 4bf7e3b2a1fd5ed2d49cba8f825df8fe2bdd2f46..71278e13d67c1c7b9f904b818cbbd1ab
      static_libs: ["libyaml"],
      local_include_dirs: [
          "include",
-@@ -111,7 +111,6 @@ cc_library_shared {
+@@ -111,7 + cc_library_shared {,6 @@undefined
          "src/libcamera",
      ],
      soc_specific: true,
@@ -56,7 +56,7 @@ index 4bf7e3b2a1fd5ed2d49cba8f825df8fe2bdd2f46..71278e13d67c1c7b9f904b818cbbd1ab
      defaults: ["libcamera-rpi-defaults"],
  }
  
-@@ -136,67 +135,9 @@ cc_library_shared {
+@@ -136,67 + cc_library_shared {,9 @@undefined
      defaults: ["libcamera-rpi-defaults"],
  }
  
@@ -126,7 +126,7 @@ index 4bf7e3b2a1fd5ed2d49cba8f825df8fe2bdd2f46..71278e13d67c1c7b9f904b818cbbd1ab
      cflags: [
          "-DLIBCAMERA_BASE_PRIVATE",
          "-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST",
-@@ -210,116 +151,43 @@ cc_library_static {
+@@ -210,116 + cc_library_static {,43 @@undefined
          "meson_generated/include",
          "meson_generated/include/libcamera",
          "meson_generated/include/libcamera/ipa",
@@ -262,7 +262,7 @@ index 4bf7e3b2a1fd5ed2d49cba8f825df8fe2bdd2f46..71278e13d67c1c7b9f904b818cbbd1ab
  }
  
  cc_library_shared {
-@@ -330,13 +198,13 @@ cc_library_shared {
+@@ -330,13 + cc_library_shared {,13 @@undefined
          "src/android/jpeg/exif.cpp",
          "src/android/jpeg/post_processor_jpeg.cpp",
          "src/android/jpeg/thumbnailer.cpp",
@@ -279,7 +279,7 @@ index 4bf7e3b2a1fd5ed2d49cba8f825df8fe2bdd2f46..71278e13d67c1c7b9f904b818cbbd1ab
          "-DLIBCAMERA_BASE_PRIVATE",
          "-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST",
          "-Wextra-semi",
-@@ -349,16 +217,16 @@ cc_library_shared {
+@@ -349,16 + cc_library_shared {,16 @@undefined
          "libcamera-base",
          "libexif",
          "libjpeg",
@@ -307,7 +307,7 @@ diff --git a/meson_generated/config.h b/meson_generated/config.h
 index 21f746e683893bff73ea470187b8d077e8564711..dcbebca68d073028710f0fa0e26891682d1318ea 100644
 --- a/meson_generated/config.h
 +++ b/meson_generated/config.h
-@@ -19,9 +19,9 @@
+@@ -19,9 +,9 @@undefined
  
  #define HAVE_POSIX_IOCTL 1
  
@@ -324,7 +324,7 @@ new file mode 100644
 index 0000000000000000000000000000000000000000..ec928c34cd41daa1538a2f1835a56f3fb4a3066c
 --- /dev/null
 +++ b/meson_generated/include/libcamera/ipa/softisp_ipa_interface.h
-@@ -0,0 +1,120 @@
+@@ -0,0 +,120 @@undefined
 +/* SPDX-License-Identifier: LGPL-2.1-or-later */
 +/*
 + * Copyright (C) 2020, Google Inc.
@@ -451,7 +451,7 @@ new file mode 100644
 index 0000000000000000000000000000000000000000..27c42a4b25f7710b7a65742b792c087e0997bf82
 --- /dev/null
 +++ b/meson_generated/include/libcamera/ipa/softisp_ipa_proxy.h
-@@ -0,0 +1,225 @@
+@@ -0,0 +,225 @@undefined
 +/* SPDX-License-Identifier: LGPL-2.1-or-later */
 +/*
 + * Copyright (C) 2020, Google Inc.
@@ -683,7 +683,7 @@ new file mode 100644
 index 0000000000000000000000000000000000000000..f687d92f4de15a517d09353101d5a5395dd2e746
 --- /dev/null
 +++ b/meson_generated/include/libcamera/ipa/softisp_ipa_serializer.h
-@@ -0,0 +1,110 @@
+@@ -0,0 +,110 @@undefined
 +/* SPDX-License-Identifier: LGPL-2.1-or-later */
 +/*
 + * Copyright (C) 2020, Google Inc.
@@ -800,7 +800,7 @@ new file mode 100644
 index 0000000000000000000000000000000000000000..8286ef4e2cbc3df447ad560f487a8ef741ebfe06
 --- /dev/null
 +++ b/meson_generated/src/libcamera/proxy/softisp_ipa_proxy.cpp
-@@ -0,0 +1,632 @@
+@@ -0,0 +,632 @@undefined
 +/* SPDX-License-Identifier: LGPL-2.1-or-later */
 +/*
 + * Copyright (C) 2020, Google Inc.
@@ -1438,7 +1438,7 @@ diff --git a/meson_generated/src/libcamera/version.cpp b/meson_generated/src/lib
 index 9e01a87301e8f94291c1ebc7f8a3a604f7e3a067..4e17a1087ad88b65846c0b68aeb0224f6d9c4ea9 100644
 --- a/meson_generated/src/libcamera/version.cpp
 +++ b/meson_generated/src/libcamera/version.cpp
-@@ -11,6 +11,6 @@
+@@ -11,6 +,6 @@undefined
  
  namespace libcamera {
  
@@ -1450,7 +1450,7 @@ diff --git a/src/android/hal/provider/Android.bp b/src/android/hal/provider/Andr
 index ea3765521c7ac3186f4e603aeb843b6c90b98787..b189bc78bc27d5232eb035236300e79780436a94 100644
 --- a/src/android/hal/provider/Android.bp
 +++ b/src/android/hal/provider/Android.bp
-@@ -67,33 +67,3 @@ prebuilt_etc {
+@@ -67,33 + prebuilt_etc {,3 @@undefined
      sub_dir: "vintf",
      installable: false,
  }
@@ -1488,7 +1488,7 @@ index ea3765521c7ac3186f4e603aeb843b6c90b98787..b189bc78bc27d5232eb035236300e797
 diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamera/internal/ipa_data_serializer.h
 --- a/include/libcamera/internal/ipa_data_serializer.h
 +++ b/include/libcamera/internal/ipa_data_serializer.h
-@@ -42,13 +42,18 @@
+@@ -42,13 +,18 @@undefined
  template<typename T,
  	 std::enable_if_t<std::is_arithmetic_v<T>> * = nullptr>
  T readPOD(std::vector<uint8_t>::const_iterator it, size_t pos,
@@ -1509,7 +1509,7 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
  	return ret;
  }
  
-@@ -136,48 +141,62 @@
+@@ -136,48 +,62 @@undefined
  		return deserialize(data.cbegin(), data.cend(), cs);
  	}
  
@@ -1598,7 +1598,7 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
  };
  
  /*
-@@ -242,60 +261,60 @@
+@@ -242,60 +,60 @@undefined
  		return deserialize(data.cbegin(), data.cend(), cs);
  	}
  
@@ -1705,7 +1705,7 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
 diff --git a/src/libcamera/ipc_unixsocket.cpp b/src/libcamera/ipc_unixsocket.cpp
 --- a/src/libcamera/ipc_unixsocket.cpp
 +++ b/src/libcamera/ipc_unixsocket.cpp
-@@ -24,6 +24,13 @@
+@@ -24,6 +,13 @@undefined
  
  namespace libcamera {
  
@@ -1719,7 +1719,7 @@ diff --git a/src/libcamera/ipc_unixsocket.cpp b/src/libcamera/ipc_unixsocket.cpp
  LOG_DEFINE_CATEGORY(IPCUnixSocket)
  
  /**
-@@ -178,6 +185,10 @@
+@@ -178,6 +,10 @@undefined
  	if (!isBound())
  		return -ENOTCONN;
  
@@ -1730,7 +1730,7 @@ diff --git a/src/libcamera/ipc_unixsocket.cpp b/src/libcamera/ipc_unixsocket.cpp
  	Header hdr = {};
  	hdr.data = payload.data.size();
  	hdr.fds = payload.fds.size();
-@@ -192,6 +203,8 @@
+@@ -192,6 +,8 @@undefined
  			<< "Failed to send: " << strerror(-ret);
  		return ret;
  	}
@@ -1739,7 +1739,7 @@ diff --git a/src/libcamera/ipc_unixsocket.cpp b/src/libcamera/ipc_unixsocket.cpp
  
  	return sendData(payload.data.data(), hdr.data, payload.fds.data(), hdr.fds);
  }
-@@ -218,6 +231,9 @@
+@@ -218,6 +,9 @@undefined
  	if (!isBound())
  		return -ENOTCONN;
  
@@ -1749,7 +1749,7 @@ diff --git a/src/libcamera/ipc_unixsocket.cpp b/src/libcamera/ipc_unixsocket.cpp
  	if (!headerReceived_)
  		return -EAGAIN;
  
-@@ -226,8 +242,18 @@
+@@ -226,8 +,18 @@undefined
  
  	int ret = recvData(payload->data.data(), header_.data,
  			   payload->fds.data(), header_.fds);
@@ -1769,7 +1769,7 @@ diff --git a/src/libcamera/ipc_unixsocket.cpp b/src/libcamera/ipc_unixsocket.cpp
  
  	headerReceived_ = false;
  	notifier_->setEnabled(true);
-@@ -243,34 +269,37 @@
+@@ -243,34 +,37 @@undefined
  int IPCUnixSocket::sendData(const void *buffer, size_t length,
  			    const int32_t *fds, unsigned int num)
  {
@@ -1827,7 +1827,7 @@ diff --git a/src/libcamera/ipc_unixsocket.cpp b/src/libcamera/ipc_unixsocket.cpp
  
  	return 0;
  }
-@@ -278,36 +307,66 @@
+@@ -278,36 +,66 @@undefined
  int IPCUnixSocket::recvData(void *buffer, size_t length,
  			    int32_t *fds, unsigned int num)
  {
@@ -1915,7 +1915,7 @@ diff --git a/src/libcamera/ipc_unixsocket.cpp b/src/libcamera/ipc_unixsocket.cpp
  
  	return 0;
  }
-@@ -317,12 +376,28 @@
+@@ -317,12 +,28 @@undefined
  	int ret;
  
  	if (!headerReceived_) {
@@ -1951,7 +1951,7 @@ diff --git a/src/libcamera/ipc_unixsocket.cpp b/src/libcamera/ipc_unixsocket.cpp
 diff --git a/src/libcamera/ipc_pipe_unixsocket.cpp b/src/libcamera/ipc_pipe_unixsocket.cpp
 --- a/src/libcamera/ipc_pipe_unixsocket.cpp
 +++ b/src/libcamera/ipc_pipe_unixsocket.cpp
-@@ -114,10 +114,14 @@
+@@ -114,10 +,14 @@undefined
  {
  	Timer timeout;
  	int ret;
@@ -1970,7 +1970,7 @@ diff --git a/src/libcamera/ipc_pipe_unixsocket.cpp b/src/libcamera/ipc_pipe_unix
 diff --git a/src/libcamera/control_serializer.cpp b/src/libcamera/control_serializer.cpp
 --- a/src/libcamera/control_serializer.cpp
 +++ b/src/libcamera/control_serializer.cpp
-@@ -29,10 +29,53 @@
+@@ -29,10 +,53 @@undefined
  
  namespace libcamera {
  
@@ -2024,7 +2024,7 @@ diff --git a/src/libcamera/control_serializer.cpp b/src/libcamera/control_serial
   * \brief Serializer and deserializer for control-related classes
   *
   * The control serializer is a helper to serialize and deserialize
-@@ -392,10 +435,17 @@
+@@ -392,10 +,17 @@undefined
  						 bool isArray,
  						 unsigned int count)
  {
@@ -2042,7 +2042,7 @@ diff --git a/src/libcamera/control_serializer.cpp b/src/libcamera/control_serial
  
  	return value;
  }
-@@ -425,10 +475,15 @@
+@@ -425,10 +,15 @@undefined
  	if (!hdr) {
  		LOG(Serializer, Error) << "Out of data";
  		return {};
@@ -2058,7 +2058,7 @@ diff --git a/src/libcamera/control_serializer.cpp b/src/libcamera/control_serial
  		LOG(Serializer, Debug) << "Use cached ControlInfoMap";
  		return iter->second;
  	}
-@@ -499,38 +554,45 @@
+@@ -499,38 +,45 @@undefined
  									     "", "local", type,
  									     flags));
  			(*localIdMap)[entry->id] = controlIds_.back().get();
@@ -2109,7 +2109,7 @@ diff --git a/src/libcamera/control_serializer.cpp b/src/libcamera/control_serial
  				<< i << ")";
  			return {};
  		}
-@@ -541,10 +603,16 @@
+@@ -541,10 +,16 @@undefined
  
  		/* Create and store the ControlInfo. */
  		ctrls.emplace(controlId, ControlInfo(min, max, def));
@@ -2126,7 +2126,7 @@ diff --git a/src/libcamera/control_serializer.cpp b/src/libcamera/control_serial
  	 * association.
  	 */
  	infoMaps_[hdr->handle] = ControlInfoMap(std::move(ctrls), *idMap);
-@@ -570,10 +638,15 @@
+@@ -570,10 +,15 @@undefined
  	if (!hdr) {
  		LOG(Serializer, Error) << "Out of data";
  		return {};
@@ -2142,7 +2142,7 @@ diff --git a/src/libcamera/control_serializer.cpp b/src/libcamera/control_serial
  			<< "Unsupported controls format version "
  			<< hdr->version;
  		return {};
-@@ -621,11 +694,11 @@
+@@ -621,11 +,11 @@undefined
  			break;
  
  		case IPA_CONTROL_ID_MAP_V4L2:
@@ -2155,7 +2155,7 @@ diff --git a/src/libcamera/control_serializer.cpp b/src/libcamera/control_serial
  			return {};
  		}
  	}
-@@ -644,22 +717,35 @@
+@@ -644,22 +,35 @@undefined
  			LOG(Serializer, Error) << "Out of data";
  			return {};
  		}
@@ -2196,7 +2196,7 @@ diff --git a/src/libcamera/control_serializer.cpp b/src/libcamera/control_serial
 diff --git a/test/serialization/control_serialization.cpp b/test/serialization/control_serialization.cpp
 --- a/test/serialization/control_serialization.cpp
 +++ b/test/serialization/control_serialization.cpp
-@@ -4,11 +4,15 @@
+@@ -4,11 +,15 @@undefined
   *
   * Serialize and deserialize controls
   */
@@ -2212,7 +2212,7 @@ diff --git a/test/serialization/control_serialization.cpp b/test/serialization/c
  #include <libcamera/controls.h>
  
  #include "libcamera/internal/byte_stream_buffer.h"
-@@ -167,10 +171,77 @@
+@@ -167,10 +,77 @@undefined
  		if (!equals(list, newList)) {
  			cerr << "Deserialized list doesn't match original" << endl;
  			return TestFail;
@@ -2293,7 +2293,7 @@ diff --git a/test/serialization/control_serialization.cpp b/test/serialization/c
 diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.h.tmpl b/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.h.tmpl
 --- a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.h.tmpl
 +++ b/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.h.tmpl
-@@ -120,10 +120,17 @@
+@@ -120,10 +,17 @@undefined
  {% for method in interface_main.methods %}
  {{proxy_funcs.func_sig(proxy_name + "Isolated", method, "", false, true)|indent(8, true)}};
  {% endfor %}
@@ -2314,7 +2314,7 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.h
 diff --git a/src/libcamera/ipa_data_serializer.cpp b/src/libcamera/ipa_data_serializer.cpp
 --- a/src/libcamera/ipa_data_serializer.cpp
 +++ b/src/libcamera/ipa_data_serializer.cpp
-@@ -371,12 +371,14 @@
+@@ -371,12 +,14 @@undefined
  	uint32_t infoDataSize = readPOD<uint32_t>(dataBegin, 0, dataEnd);
  	uint32_t listDataSize = readPOD<uint32_t>(dataBegin, 4, dataEnd);
  
@@ -2331,7 +2331,7 @@ diff --git a/src/libcamera/ipa_data_serializer.cpp b/src/libcamera/ipa_data_seri
  	if (infoDataSize > 0) {
  		ByteStreamBuffer buffer(&*it, infoDataSize);
  		ControlInfoMap map = cs->deserialize<ControlInfoMap>(buffer);
-@@ -389,12 +391,14 @@
+@@ -389,12 +,14 @@undefined
  	}
  
  	it += infoDataSize;
@@ -2347,7 +2347,7 @@ diff --git a/src/libcamera/ipa_data_serializer.cpp b/src/libcamera/ipa_data_seri
  }
  
  template<>
-@@ -472,15 +476,19 @@
+@@ -472,15 +,19 @@undefined
  
  	uint32_t infoDataSize = readPOD<uint32_t>(dataBegin, 0, dataEnd);
  
@@ -2368,7 +2368,7 @@ diff --git a/src/libcamera/ipa_data_serializer.cpp b/src/libcamera/ipa_data_seri
  }
  
  template<>
-@@ -546,16 +554,22 @@
+@@ -546,16 +,22 @@undefined
  						  [[maybe_unused]] std::vector<uint8_t>::const_iterator dataEnd,
  						  std::vector<SharedFD>::const_iterator fdsBegin,
  						  std::vector<SharedFD>::const_iterator fdsEnd,
@@ -2395,7 +2395,7 @@ diff --git a/src/libcamera/ipa_data_serializer.cpp b/src/libcamera/ipa_data_seri
  
  template<>
  SharedFD IPADataSerializer<SharedFD>::deserialize(const std::vector<uint8_t> &data,
-@@ -600,13 +614,24 @@
+@@ -600,13 +,24 @@undefined
  						   std::vector<SharedFD>::const_iterator fdsBegin,
  						   [[maybe_unused]] std::vector<SharedFD>::const_iterator fdsEnd,
  						   [[maybe_unused]] ControlSerializer *cs)
@@ -2425,7 +2425,7 @@ diff --git a/src/libcamera/ipa_data_serializer.cpp b/src/libcamera/ipa_data_seri
 diff --git a/test/serialization/ipa_data_serializer_test.cpp b/test/serialization/ipa_data_serializer_test.cpp
 --- a/test/serialization/ipa_data_serializer_test.cpp
 +++ b/test/serialization/ipa_data_serializer_test.cpp
-@@ -138,10 +138,14 @@
+@@ -138,10 +,14 @@undefined
  
  		ret = testPod();
  		if (ret != TestPass)
@@ -2440,7 +2440,7 @@ diff --git a/test/serialization/ipa_data_serializer_test.cpp b/test/serializatio
  
  private:
  	ControlList generateControlList(const ControlInfoMap &infoMap)
-@@ -317,10 +321,51 @@
+@@ -317,10 +,51 @@undefined
  			return TestFail;
  
  		return TestPass;
@@ -2496,7 +2496,7 @@ diff --git a/test/serialization/ipa_data_serializer_test.cpp b/test/serializatio
 diff --git a/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl b/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl
 --- a/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl
 +++ b/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tmpl
-@@ -142,47 +142,104 @@
+@@ -142,47 +,104 @@undefined
   # \todo Avoid intermediate vectors
   #}
  {%- macro deserialize_call(params, buf, fds, pointer = true, declare = false, iter = false, data_size = '', init_offset = 0) -%}
@@ -2634,7 +2634,7 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/proxy_functions.tm
 diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.cpp.tmpl b/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.cpp.tmpl
 --- a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.cpp.tmpl
 +++ b/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.cpp.tmpl
-@@ -15,6 +15,7 @@
+@@ -15,6 +,7 @@undefined
  
  #include <libcamera/ipa/{{module_name}}_ipa_proxy.h>
  
@@ -2642,7 +2642,7 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.c
  #include <memory>
  #include <string>
  #include <vector>
-@@ -129,7 +130,7 @@
+@@ -129,7 +,7 @@undefined
  
  {{proxy_name}}Isolated::{{proxy_name}}Isolated(IPAModule *ipam, const CameraManager &cm)
  	: {{proxy_name}}(ipam, cm),
@@ -2651,7 +2651,7 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.c
  {
  	LOG(IPAProxy, Debug)
  		<< "initializing {{module_name}} proxy in isolation: loading IPA from "
-@@ -158,7 +159,7 @@
+@@ -158,7 +,7 @@undefined
  {
  	if (ipc_) {
  		IPCMessage::Header header =
@@ -2660,7 +2660,7 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.c
  		IPCMessage msg(header);
  		ipc_->sendAsync(msg);
  	}
-@@ -172,7 +173,7 @@
+@@ -172,7 +,7 @@undefined
  {%- endif %}
  {%- set has_output = true if method|method_param_outputs|length > 0 or method|method_return_value != "void" %}
  {%- set cmd = cmd_enum_name + "::" + method.mojom_name|cap %}
@@ -2669,7 +2669,7 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.c
  	IPCMessage _ipcInputBuf(_header);
  {%- if has_output %}
  	IPCMessage _ipcOutputBuf;
-@@ -199,12 +200,35 @@
+@@ -199,12 +,35 @@undefined
  +{%- if method|method_param_outputs|length == 0 %}
 +	if (_ipcOutputBuf.data().size() != {{method|method_return_value|byte_width|int}} ||
 +	    !_ipcOutputBuf.fds().empty()) {
@@ -2705,7 +2705,7 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.c
  {% endif -%}
  }
  
-@@ -211,6 +224,11 @@
+@@ -211,6 +,11 @@undefined
  
  void {{proxy_name}}Isolated::recvMessage(const IPCMessage &data)
  {
@@ -2717,7 +2717,7 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.c
  	size_t dataSize = data.data().size();
  	{{cmd_event_enum_name}} _cmd = static_cast<{{cmd_event_enum_name}}>(data.header().cmd);
  
-@@ -233,6 +251,12 @@
+@@ -233,6 +,12 @@undefined
  	[[maybe_unused]] const std::vector<SharedFD> &fds)
  {
  {{proxy_funcs.deserialize_call(method.parameters, 'data', 'fds', false, true, true, 'dataSize')}}
@@ -2733,7 +2733,7 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy.c
 diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_worker.cpp.tmpl b/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_worker.cpp.tmpl
 --- a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_worker.cpp.tmpl
 +++ b/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_worker.cpp.tmpl
-@@ -86,6 +86,21 @@
+@@ -86,6 +,21 @@undefined
  			controlSerializer_.reset();
  {%- endif %}
  		{{proxy_funcs.deserialize_call(method|method_param_inputs, '_ipcMessage.data()', '_ipcMessage.fds()', false, true)|indent(16, true)}}
@@ -2759,13 +2759,13 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/module_ipa_proxy_w
 diff --git a/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl b/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl
 --- a/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl
 +++ b/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl
-@@ -13,4 +13,4 @@
+@@ -13,4 +,4 @@undefined
  				<< ": not enough {{typename}}, expected "
  				<< ({{size}}) << ", got " << ({{dataSize}});
 -			return ret;
 +			return {};
  		}
-@@ -91,20 +91,23 @@
+@@ -91,20 +,23 @@undefined
  	{%- set field_size = (field|bit_width|int / 8)|int %}
  		{{- check_data_size(field_size, 'dataSize', field.mojom_name, 'data')}}
  		ret.{{field.mojom_name}} = IPADataSerializer<{{field|name_full}}>::deserialize(m, m + {{field_size}});
@@ -2796,7 +2796,7 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl b/
  {% elif field|is_controls %}
  	{%- set field_size = 4 %}
  		{{- check_data_size(field_size, 'dataSize', field.mojom_name + 'Size', 'data')}}
-@@ -116,10 +119,8 @@
+@@ -116,10 +,8 @@undefined
  		if ({{field.mojom_name}}Size > 0)
  			ret.{{field.mojom_name}} =
  				IPADataSerializer<{{field|name}}>::deserialize(m, m + {{field.mojom_name}}Size, cs);
@@ -2807,7 +2807,7 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl b/
  {% elif field|is_plain_struct or field|is_array or field|is_map or field|is_str %}
  	{%- set field_size = 4 %}
  		{{- check_data_size(field_size, 'dataSize', field.mojom_name + 'Size', 'data')}}
-@@ -148,14 +149,12 @@
+@@ -148,14 +,12 @@undefined
  	{%- else %}
  			IPADataSerializer<{{field|name_full}}>::deserialize(m, m + {{field.mojom_name}}Size, cs);
  	{%- endif %}
@@ -2822,7 +2822,7 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl b/
  {% else %}
  		/* Unknown deserialization for {{field.mojom_name}}. */
  {%- endif %}
-@@ -233,6 +232,10 @@
+@@ -233,6 +,10 @@undefined
  {%- for field in struct.fields -%}
  {{deserializer_field(field, loop)}}
  {%- endfor %}
@@ -2833,7 +2833,7 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl b/
  		return ret;
  	}
  {%- endmacro %}
-@@ -300,6 +303,10 @@
+@@ -300,6 +,10 @@undefined
  {%- for field in struct.fields -%}
  {{deserializer_field(field, loop)}}
  {%- endfor %}
@@ -2848,7 +2848,7 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl b/
 diff --git a/test/serialization/generated_serializer/generated_serializer_test.cpp b/test/serialization/generated_serializer/generated_serializer_test.cpp
 --- a/test/serialization/generated_serializer/generated_serializer_test.cpp
 +++ b/test/serialization/generated_serializer/generated_serializer_test.cpp
-@@ -6,8 +6,10 @@
+@@ -6,8 +,10 @@undefined
   */
  
  #include <algorithm>
@@ -2859,7 +2859,7 @@ diff --git a/test/serialization/generated_serializer/generated_serializer_test.c
  #include <vector>
  
  #include "test.h"
-@@ -124,10 +126,205 @@
+@@ -124,10 +,214 @@undefined
  		TEST_SCOPED_ENUM_EQUALITY(v[1], w[1], e);
  		TEST_SCOPED_ENUM_EQUALITY(v[1], w[1], f);
  
@@ -2880,7 +2880,8 @@ diff --git a/test/serialization/generated_serializer/generated_serializer_test.c
 +		settings.configurationFile = "";
 +		settings.sensorModel = "homestar";
 +
-+		std::tie(data, fds) = IPADataSerializer<libcamera::IPASettings>::serialize(settings);
++		std::tie(data, fds) =
++			IPADataSerializer<libcamera::IPASettings>::serialize(settings);
 +		libcamera::IPASettings settingsOut =
 +			IPADataSerializer<libcamera::IPASettings>::deserialize(data, fds);
 +		if (settingsOut.configurationFile != settings.configurationFile ||
@@ -2888,8 +2889,10 @@ diff --git a/test/serialization/generated_serializer/generated_serializer_test.c
 +			return TestFail;
 +
 +		data.push_back(0xa5);
-+		settingsOut = IPADataSerializer<libcamera::IPASettings>::deserialize(data, fds);
-+		if (!settingsOut.configurationFile.empty() || !settingsOut.sensorModel.empty()) {
++		settingsOut =
++			IPADataSerializer<libcamera::IPASettings>::deserialize(data, fds);
++		if (!settingsOut.configurationFile.empty() ||
++		    !settingsOut.sensorModel.empty()) {
 +			cerr << "IPASettings accepted trailing data" << endl;
 +			return TestFail;
 +		}
@@ -2940,8 +2943,10 @@ diff --git a/test/serialization/generated_serializer/generated_serializer_test.c
 +		}
 +
 +		data.push_back(0x5a);
-+		sensorOut = IPADataSerializer<libcamera::IPACameraSensorInfo>::deserialize(data, fds);
-+		if (!sensorOut.model.empty() || sensorOut.bitsPerPixel || sensorOut.pixelRate) {
++		sensorOut =
++			IPADataSerializer<libcamera::IPACameraSensorInfo>::deserialize(data, fds);
++		if (!sensorOut.model.empty() || sensorOut.bitsPerPixel ||
++		    sensorOut.pixelRate) {
 +			cerr << "IPACameraSensorInfo accepted trailing data" << endl;
 +			return TestFail;
 +		}
@@ -2972,14 +2977,16 @@ diff --git a/test/serialization/generated_serializer/generated_serializer_test.c
 +			return TestFail;
 +		invalidFlagData[0] = 2;
 +		fdStructOut =
-+			IPADataSerializer<ipa::test::TestFDStruct>::deserialize(invalidFlagData, fds);
++			IPADataSerializer<ipa::test::TestFDStruct>::deserialize(
++				invalidFlagData, fds);
 +		if (fdStructOut.fd.isValid()) {
 +			cerr << "TestFDStruct accepted an invalid FD validity flag" << endl;
 +			return TestFail;
 +		}
 +
 +		std::vector<SharedFD> noFds;
-+		fdStructOut = IPADataSerializer<ipa::test::TestFDStruct>::deserialize(data, noFds);
++		fdStructOut =
++			IPADataSerializer<ipa::test::TestFDStruct>::deserialize(data, noFds);
 +		if (fdStructOut.fd.isValid()) {
 +			cerr << "TestFDStruct accepted a missing FD" << endl;
 +			return TestFail;
@@ -3015,7 +3022,8 @@ diff --git a/test/serialization/generated_serializer/generated_serializer_test.c
 +		plane.length = 4096;
 +		buffer.planes.push_back(plane);
 +
-+		std::tie(data, fds) = IPADataSerializer<libcamera::IPABuffer>::serialize(buffer);
++		std::tie(data, fds) =
++			IPADataSerializer<libcamera::IPABuffer>::serialize(buffer);
 +		if (fds.size() != 1)
 +			return TestFail;
 +
@@ -3053,7 +3061,8 @@ diff --git a/test/serialization/generated_serializer/generated_serializer_test.c
 +		std::vector<uint8_t> trailingBufferData = data;
 +		trailingBufferData.push_back(0xff);
 +		bufferOut =
-+			IPADataSerializer<libcamera::IPABuffer>::deserialize(trailingBufferData, fds);
++			IPADataSerializer<libcamera::IPABuffer>::deserialize(
++				trailingBufferData, fds);
 +		if (bufferOut.id || !bufferOut.planes.empty()) {
 +			cerr << "IPABuffer accepted trailing data" << endl;
 +			return TestFail;
@@ -3069,7 +3078,7 @@ diff --git a/test/serialization/generated_serializer/generated_serializer_test.c
 diff --git a/test/serialization/generated_serializer/include/libcamera/ipa/test.mojom b/test/serialization/generated_serializer/include/libcamera/ipa/test.mojom
 --- a/test/serialization/generated_serializer/include/libcamera/ipa/test.mojom
 +++ b/test/serialization/generated_serializer/include/libcamera/ipa/test.mojom
-@@ -2,6 +2,8 @@
+@@ -2,6 +,8 @@undefined
  
  module ipa.test;
  
@@ -3078,7 +3087,7 @@ diff --git a/test/serialization/generated_serializer/include/libcamera/ipa/test.
  enum IPAOperationCode {
  	IPAOperationNone,
  	IPAOperationInit,
-@@ -18,6 +20,10 @@
+@@ -18,6 +,10 @@undefined
  
  struct IPASettings {};
  
