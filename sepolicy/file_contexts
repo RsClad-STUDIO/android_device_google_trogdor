@@ -58,6 +58,7 @@
 /vendor/bin/hw/android\.hardware\.boot-service\.trogdor u:object_r:hal_bootctl_default_exec:s0
 /system/bin/hw/android\.hardware\.boot-service\.trogdor_recovery u:object_r:hal_bootctl_default_exec:s0
 
+/vendor/bin/awk							u:object_r:set_ethaddr_awk_exec:s0
 /vendor/bin/grep									u:object_r:vendor_toolbox_exec:s0
 /vendor/bin/ifconfig									u:object_r:vendor_toolbox_exec:s0
 /vendor/bin/qrtr-cfg									u:object_r:qrtr_exec:s0
