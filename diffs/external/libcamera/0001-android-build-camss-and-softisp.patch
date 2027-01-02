@@ -3021,6 +3021,39 @@ diff --git a/utils/codegen/ipc/generators/libcamera_templates/serializer.tmpl b/
  	}
  {%- endmacro %}
 
+@@ -247,18 +251,28 @@
+ {%- macro deserializer_fd_simple(struct) %}
+ 	static {{struct|name_full}}
+ 	deserialize(std::vector<uint8_t> &data,
+-		    [[maybe_unused]] std::vector<SharedFD> &fds,
++		    std::vector<SharedFD> &fds,
+ 		    ControlSerializer *cs = nullptr)
+ 	{
++		if (!fds.empty()) {
++			LOG(IPADataSerializer, Error) << "Unexpected FDs for {{struct|name}}";
++			return {};
++		}
+ 		return IPADataSerializer<{{struct|name_full}}>::deserialize(data.cbegin(), data.cend(), cs);
+ 	}
+ 
+ 	static {{struct|name_full}}
+ 	deserialize(std::vector<uint8_t>::const_iterator dataBegin,
+ 		    std::vector<uint8_t>::const_iterator dataEnd,
+-		    [[maybe_unused]] std::vector<SharedFD>::const_iterator fdsBegin,
+-		    [[maybe_unused]] std::vector<SharedFD>::const_iterator fdsEnd,
++		    std::vector<SharedFD>::const_iterator fdsBegin,
++		    std::vector<SharedFD>::const_iterator fdsEnd,
+ 		    ControlSerializer *cs = nullptr)
+ 	{
++		if (fdsBegin != fdsEnd) {
++			LOG(IPADataSerializer, Error) << "Unexpected FDs for {{struct|name}}";
++			return {};
++		}
+ 		return IPADataSerializer<{{struct|name_full}}>::deserialize(dataBegin, dataEnd, cs);
+ 	}
+ {%- endmacro %}
+
+
 diff --git a/test/serialization/generated_serializer/generated_serializer_test.cpp b/test/serialization/generated_serializer/generated_serializer_test.cpp
 --- a/test/serialization/generated_serializer/generated_serializer_test.cpp
 +++ b/test/serialization/generated_serializer/generated_serializer_test.cpp
