@@ -1563,7 +1563,7 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
 +			     std::vector<uint8_t>::const_iterator dataEnd,
 +			     size_t fdCount)
 +	{
-+		if (std::distance(dataBegin, dataEnd) != sizeof(uint32_t))
++		if (std::distance(dataBegin, dataEnd) != 4)
 +			return false;
 +
 +		const uint32_t valid = readPOD<uint32_t>(dataBegin, 0, dataEnd);
@@ -1578,7 +1578,7 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
 +			     std::vector<uint8_t>::const_iterator dataEnd,
 +			     size_t fdCount)
 +	{
-+		if (std::distance(dataBegin, dataEnd) != 3 * sizeof(uint32_t))
++		if (std::distance(dataBegin, dataEnd) != 12)
 +			return false;
 +
 +		const uint32_t valid = readPOD<uint32_t>(dataBegin, 0, dataEnd);
@@ -1821,7 +1821,6 @@ diff --git a/include/libcamera/internal/ipa_data_serializer.h b/include/libcamer
  		}
  
  		return ret;
-
 diff --git a/src/libcamera/ipc_unixsocket.cpp b/src/libcamera/ipc_unixsocket.cpp
 --- a/src/libcamera/ipc_unixsocket.cpp
 +++ b/src/libcamera/ipc_unixsocket.cpp
