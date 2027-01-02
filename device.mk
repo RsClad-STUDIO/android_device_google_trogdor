@@ -55,8 +55,7 @@ PRODUCT_SOONG_NAMESPACES += \
     hardware/google/interfaces \
     hardware/google/pixel \
     hardware/qcom/wlan \
-    hardware/qcom/wlan/legacy \
-    hardware/qcom/thermal
+    hardware/qcom/wlan/legacy
 
 # DLKM Loader
 include $(DEVICE_PATH)/shared/utils/dlkm_loader/device.mk
