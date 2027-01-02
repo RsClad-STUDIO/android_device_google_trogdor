@@ -2050,7 +2050,8 @@ diff --git a/src/libcamera/ipc_pipe_unixsocket.cpp b/src/libcamera/ipc_pipe_unix
 diff --git a/src/libcamera/control_serializer.cpp b/src/libcamera/control_serializer.cpp
 --- a/src/libcamera/control_serializer.cpp
 +++ b/src/libcamera/control_serializer.cpp
-@@ -30,8 +30,51 @@
+@@ -29,10 +29,53 @@
+ 
  namespace libcamera {
  
  LOG_DEFINE_CATEGORY(Serializer)
@@ -2102,7 +2103,9 @@ diff --git a/src/libcamera/control_serializer.cpp b/src/libcamera/control_serial
   * \class ControlSerializer
   * \brief Serializer and deserializer for control-related classes
   *
-@@ -393,8 +436,15 @@
+  * The control serializer is a helper to serialize and deserialize
+@@ -392,10 +435,17 @@
+ 						 bool isArray,
  						 unsigned int count)
  {
  	ControlValue value;
@@ -2118,7 +2121,9 @@ diff --git a/src/libcamera/control_serializer.cpp b/src/libcamera/control_serial
  	buffer.read(value.data());
  
  	return value;
-@@ -426,8 +476,13 @@
+ }
+@@ -425,10 +475,15 @@
+ 	if (!hdr) {
  		LOG(Serializer, Error) << "Out of data";
  		return {};
  	}
@@ -2132,7 +2137,9 @@ diff --git a/src/libcamera/control_serializer.cpp b/src/libcamera/control_serial
  	if (iter != infoMaps_.end()) {
  		LOG(Serializer, Debug) << "Use cached ControlInfoMap";
  		return iter->second;
-@@ -500,16 +555,21 @@
+ 	}
+@@ -499,38 +554,45 @@
+ 									     "", "local", type,
  									     flags));
  			(*localIdMap)[entry->id] = controlIds_.back().get();
  		}
@@ -2157,7 +2164,7 @@ diff --git a/src/libcamera/control_serializer.cpp b/src/libcamera/control_serial
  				<< "Bad data, entry offset mismatch (min entry "
  				<< i << ")";
  			return {};
-@@ -517,9 +577,10 @@
+ 		}
  		ControlValue min =
  			loadControlValue(values, static_cast<ControlType>(min_entry.type),
  					 min_entry.is_array, min_entry.count);
@@ -2169,7 +2176,7 @@ diff --git a/src/libcamera/control_serializer.cpp b/src/libcamera/control_serial
  				<< "Bad data, entry offset mismatch (max entry "
  				<< i << ")";
  			return {};
-@@ -527,9 +588,10 @@
+ 		}
  		ControlValue max =
  			loadControlValue(values, static_cast<ControlType>(max_entry.type),
  					 max_entry.is_array, max_entry.count);
@@ -2181,7 +2188,26 @@ diff --git a/src/libcamera/control_serializer.cpp b/src/libcamera/control_serial
  				<< "Bad data, entry offset mismatch (def entry "
  				<< i << ")";
  			return {};
-@@ -571,8 +633,13 @@
+ 		}
+@@ -541,10 +603,16 @@
+ 
+ 		/* Create and store the ControlInfo. */
+ 		ctrls.emplace(controlId, ControlInfo(min, max, def));
+ 	}
+ 
++	if (entries.overflow() || values.overflow() ||
++	    entries.offset() != entries.size() || values.offset() != values.size()) {
++		LOG(Serializer, Error) << "ControlInfoMap payload was not consumed exactly";
++		return {};
++	}
++
+ 	/*
+ 	 * Create the ControlInfoMap in the cache, and store the map to handle
+ 	 * association.
+ 	 */
+ 	infoMaps_[hdr->handle] = ControlInfoMap(std::move(ctrls), *idMap);
+@@ -570,10 +638,15 @@
+ 	if (!hdr) {
  		LOG(Serializer, Error) << "Out of data";
  		return {};
  	}
@@ -2195,7 +2221,9 @@ diff --git a/src/libcamera/control_serializer.cpp b/src/libcamera/control_serial
  		LOG(Serializer, Error)
  			<< "Unsupported controls format version "
  			<< hdr->version;
-@@ -622,9 +689,9 @@
+ 		return {};
+@@ -621,11 +694,11 @@
+ 			break;
  
  		case IPA_CONTROL_ID_MAP_V4L2:
  		default:
@@ -2206,7 +2234,9 @@ diff --git a/src/libcamera/control_serializer.cpp b/src/libcamera/control_serial
  
  			return {};
  		}
-@@ -645,20 +712,33 @@
+ 	}
+@@ -644,22 +717,35 @@
+ 			LOG(Serializer, Error) << "Out of data";
  			return {};
  		}
  		const ipa_control_value_entry *entry = &list_entry->value;
@@ -2242,4 +2272,5 @@ diff --git a/src/libcamera/control_serializer.cpp b/src/libcamera/control_serial
  }
  
  /**
+  * \brief Check if a ControlInfoMap is cached
 
